@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,241 +7,317 @@
 <meta name="description" content="免费开源的浮雕水印工具：上传图片和 PNG 水印，拖动定位、缩放、旋转，支持浮雕、凹刻、烫金、烫银，原尺寸导出。图片只在浏览器本地处理，不会上传。">
 <meta property="og:title" content="浮雕水印">
 <meta property="og:description" content="上传图片和 PNG 水印，一键做出浮雕、凹刻、烫金效果。纯本地处理，不上传。">
-<meta name="theme-color" content="#15171a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2315171a'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' font-family='serif' font-weight='900' fill='%232a2d31' stroke='%23d8b36a' stroke-width='1.2'%3E印%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#1c1c1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%233a3a3c'/%3E%3Cstop offset='1' stop-color='%231c1c1e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' font-family='serif' font-weight='900' fill='%232c2c2e' stroke='%23d1d1d6' stroke-width='1'%3E印%3C/text%3E%3C/svg%3E">
+<script>try { const t = localStorage.getItem('emboss-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@900&display=swap">
 <style>
-/* Layout: dark photo-editor shell — top bar, large stage on the left, scrolling inspector on the right; stacks on phones.
-   Single deliberate dark theme so the image reads true against neutral grey. */
+/* Layout: macOS-style editor — translucent toolbar, large canvas stage with a floating HUD,
+   right inspector of inset grouped cards. Dark by default, light theme on toggle. */
 :root {
-  --bg: #0e0f11;
-  --chrome: #15171a;
-  --surface: #1c1f23;
-  --surface-2: #262a2f;
-  --line: #2c3036;
-  --ink: #ece9e3;
-  --muted: #8e949c;
-  --faint: #5d636b;
-  --accent: #d8b36a;
-  --accent-ink: #1a1408;
-  --accent-soft: rgba(216, 179, 106, .14);
-  --stage: #1b1d20;
-  --f-display: "Noto Serif SC", "Songti SC", "STSong", serif;
-  --f-body: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --bg: #111113;
+  --stage: #161618;
+  --bar: rgba(30, 30, 32, .72);
+  --side: #1c1c1e;
+  --card: #2a2a2d;
+  --fill: rgba(118, 118, 128, .24);
+  --fill-2: rgba(118, 118, 128, .36);
+  --seg-on: #636366;
+  --ink: #f5f5f7;
+  --muted: #98989f;
+  --faint: #636366;
+  --sep: rgba(255, 255, 255, .08);
+  --accent: #0a84ff;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(10, 132, 255, .18);
+  --hud: rgba(44, 44, 46, .78);
+  --chk1: #3a3a3c; --chk2: #48484a;
+  --shadow-img: 0 1px 2px rgba(0,0,0,.4), 0 20px 60px rgba(0,0,0,.55);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f5f5f7;
+  --stage: #e8e8ed;
+  --bar: rgba(246, 246, 248, .78);
+  --side: #f2f2f7;
+  --card: #ffffff;
+  --fill: rgba(118, 118, 128, .12);
+  --fill-2: rgba(118, 118, 128, .2);
+  --seg-on: #ffffff;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --faint: #aeaeb2;
+  --sep: rgba(60, 60, 67, .12);
+  --accent: #007aff;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 122, 255, .12);
+  --hud: rgba(255, 255, 255, .8);
+  --chk1: #ffffff; --chk2: #e5e5ea;
+  --shadow-img: 0 1px 2px rgba(0,0,0,.12), 0 16px 48px rgba(0,0,0,.16);
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; line-height: 1.45; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+button, select, input { font: inherit; color: inherit; }
 img { max-width: 100%; }
-button { font: inherit; color: inherit; }
-a.btn { color: var(--ink); text-decoration: none; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 1px; }
 
 .app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.bar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  background: var(--chrome); border-bottom: 1px solid var(--line);
+
+/* toolbar */
+.toolbar {
+  position: relative; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 52px;
+  padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--sep);
 }
-.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-h1 {
-  margin: 0; font-family: var(--f-display); font-weight: 900; font-size: 21px; letter-spacing: .14em;
-  color: #2a2d31; text-shadow: -1px -1px 0 rgba(255,255,255,.22), 1px 1px 0 rgba(0,0,0,.9), 2px 2px 3px rgba(0,0,0,.6);
-}
-.brand span { color: var(--faint); font-size: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+.appicon { width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center;
+  background: linear-gradient(180deg, #48484a, #1c1c1e); box-shadow: inset 0 0.5px 0 rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.4);
+  font: 900 18px "Noto Serif SC", "Songti SC", serif; color: #2c2c2e; text-shadow: -0.6px -0.6px 0 rgba(255,255,255,.55), 0.8px 0.8px 0.5px rgba(0,0,0,.8); }
+.brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.brand-text strong { font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+.brand-text span { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .btn {
-  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface);
-  border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: var(--fill); color: var(--ink); font-weight: 500; cursor: pointer; white-space: nowrap;
+  text-decoration: none; transition: background .15s, transform .1s;
 }
-.btn:hover { background: var(--surface-2); border-color: #3a3f46; }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
-.btn.primary:hover { background: #e6c47f; }
-.btn.primary:disabled { opacity: .6; cursor: progress; }
-.btn svg { width: 15px; height: 15px; }
+.btn:hover { background: var(--fill-2); }
+.btn:active { transform: scale(.97); }
+.btn svg { width: 15px; height: 15px; flex: none; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); padding: 0 16px; border-radius: 15px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:disabled { opacity: .55; cursor: progress; }
+.btn.icon { width: 30px; padding: 0; }
+.tb-sep { width: 1px; height: 18px; background: var(--sep); margin: 0 4px; }
 
+/* stage */
 .work { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
-.stage { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0;
-  background-color: var(--stage);
-  background-image: radial-gradient(rgba(255,255,255,.045) 1px, transparent 1px); background-size: 18px 18px; }
-.canvas-wrap { position: relative; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 28px; }
+.stage { position: relative; min-width: 0; min-height: 0; background: var(--stage); overflow: hidden; }
+.canvas-wrap { position: absolute; inset: 0 0 64px 0; display: flex; align-items: center; justify-content: center; padding: 32px; }
 .frame { position: relative; line-height: 0; touch-action: none; outline: none; }
-#view { display: block; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 18px 50px rgba(0,0,0,.55); }
-.box { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 50% 50%; border: 1px solid rgba(216,179,106,.95); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
-.box .h { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; pointer-events: auto; touch-action: none; }
-.box .h[data-h="nw"] { left: -7px; top: -7px; cursor: nwse-resize; }
-.box .h[data-h="ne"] { right: -7px; top: -7px; cursor: nesw-resize; }
-.box .h[data-h="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
-.box .h[data-h="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
-.box .stem { position: absolute; left: 50%; top: -26px; width: 1px; height: 26px; background: var(--accent); }
-.box .h.rot { left: calc(50% - 8px); top: -40px; width: 16px; height: 16px; border-radius: 50%; cursor: grab; display: grid; place-items: center; }
-.box .h.rot::after { content: ""; width: 8px; height: 8px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; }
-.badge { position: absolute; left: 10px; top: 10px; padding: 3px 8px; border-radius: 6px; background: rgba(10,11,12,.82); color: var(--ink);
-  font: 500 11px/1.5 var(--f-mono); font-variant-numeric: tabular-nums; pointer-events: none; line-height: 1.5; }
-.stage-foot { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 16px 12px; color: var(--muted); font-size: 12px; }
-.stage-foot .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; color: var(--faint); }
-.stage-foot .grow { flex: 1; min-width: 0; }
-.btn.ghost { background: transparent; }
-.btn.ghost.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+#view { display: block; box-shadow: var(--shadow-img); border-radius: 2px; }
+.box { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 50% 50%; border: 1px solid var(--accent); }
+.box .h { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 1.5px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35); pointer-events: auto; touch-action: none; }
+.box .h::before { content: ""; position: absolute; inset: -9px; }
+.box .h[data-h="nw"] { left: -6px; top: -6px; cursor: nwse-resize; }
+.box .h[data-h="ne"] { right: -6px; top: -6px; cursor: nesw-resize; }
+.box .h[data-h="sw"] { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.box .h[data-h="se"] { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.box .stem { position: absolute; left: 50%; top: -24px; width: 1px; height: 24px; background: var(--accent); }
+.box .h.rot { left: calc(50% - 6px); top: -31px; cursor: grab; }
+.badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 14px;
+  background: var(--hud); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 4px 16px rgba(0,0,0,.25);
+  font: 500 12px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+.hud { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  padding: 4px; border-radius: 14px; background: var(--hud); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 0 0 0.5px var(--sep), 0 8px 24px rgba(0,0,0,.25); max-width: calc(100% - 24px); }
+.hud-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.hud-btn:hover { background: var(--fill); }
+.hud-btn.on { background: var(--accent); color: var(--accent-ink); }
+.hud-btn svg { width: 15px; height: 15px; }
+.hud-sep { width: 1px; height: 16px; background: var(--sep); flex: none; }
+.hud-meta { padding: 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-tip { padding: 0 10px 0 6px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
-.inspector { background: var(--chrome); border-left: 1px solid var(--line); overflow-y: auto; min-height: 0;
-  padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 6px 24px; }
-.sec { padding-block: 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-.sec:last-child { border-bottom: 0; }
-.sec h2 { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
-.row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 66px; align-items: center; gap: 10px; }
-.row > label { color: var(--ink); white-space: nowrap; }
-.numwrap { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding-right: 6px; }
-.numwrap:focus-within { border-color: var(--accent); }
-.num { width: 100%; min-width: 0; background: transparent; border: 0; color: var(--ink); font: 500 12px var(--f-mono); font-variant-numeric: tabular-nums;
-  text-align: right; padding: 4px 3px 4px 6px; outline: none; -moz-appearance: textfield; appearance: textfield; }
+/* inspector */
+.inspector { background: var(--side); border-left: 1px solid var(--sep); overflow-y: auto; min-height: 0;
+  padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 6px 28px; }
+.gh { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 4px 7px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gh small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.group { background: var(--card); border-radius: 12px; overflow: hidden; }
+:root[data-theme="light"] .group { box-shadow: 0 0 0 0.5px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.04); }
+.group > * + * { border-top: 1px solid var(--sep); }
+.row { display: grid; grid-template-columns: 50px minmax(0, 1fr) 58px; align-items: center; gap: 10px; padding: 7px 12px; min-height: 42px; }
+.row > label { white-space: nowrap; }
+.cell { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; min-height: 42px; }
+.cell.col { flex-direction: column; align-items: stretch; }
+.val { display: flex; align-items: center; justify-content: flex-end; border-radius: 6px; padding: 3px 6px; transition: background .15s; }
+.val:focus-within { background: var(--fill); }
+.num { width: 100%; min-width: 0; border: 0; background: transparent; text-align: right; outline: none; font-variant-numeric: tabular-nums;
+  color: var(--muted); padding: 0; -moz-appearance: textfield; appearance: textfield; }
+.num:focus { color: var(--ink); }
 .num::-webkit-inner-spin-button, .num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.numwrap i { font-style: normal; color: var(--faint); font: 11px var(--f-mono); }
+.val i { font-style: normal; color: var(--faint); margin-left: 1px; font-size: 12px; }
 
-input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; cursor: pointer; --p: 50%; }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p), var(--surface-2) var(--p)); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f4f1ea; box-shadow: 0 0 0 3px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.6); }
-input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-2); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; --p: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p), var(--fill-2) var(--p)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0,0,0,.12), 0 2px 5px rgba(0,0,0,.3); transition: transform .12s; }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.08); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--fill-2); }
 input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
-input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #f4f1ea; box-shadow: 0 0 0 3px rgba(0,0,0,.45); }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.12), 0 2px 5px rgba(0,0,0,.3); }
 input[type=range]:focus-visible { outline: none; }
-input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 5px rgba(0,0,0,.3); }
 
-.file { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
-.file.drop { border-color: var(--accent); background: var(--accent-soft); }
-.thumb { width: 46px; height: 46px; flex: none; border-radius: 6px; object-fit: contain;
-  background: repeating-conic-gradient(#2e3237 0 25%, #23262a 0 50%) 0 0 / 10px 10px; }
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--fill); border-radius: 9px; padding: 2px; gap: 2px; width: 100%; }
+.seg button { border: 0; background: transparent; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-weight: 500; transition: background .2s, box-shadow .2s; }
+.seg button[aria-pressed="true"] { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.2), 0 0 0 0.5px rgba(0,0,0,.04); }
+
+.switch { -webkit-appearance: none; appearance: none; width: 42px; height: 26px; border-radius: 13px; background: var(--fill-2); position: relative; cursor: pointer; margin: 0; flex: none; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(16px); }
+
+.file { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.file:hover { background: var(--fill); }
+.file.drop { background: var(--accent-soft); }
+.thumb { width: 40px; height: 40px; flex: none; border-radius: 7px; object-fit: contain; background-color: var(--chk1);
+  background-image: linear-gradient(45deg, var(--chk2) 25%, transparent 25%, transparent 75%, var(--chk2) 75%), linear-gradient(45deg, var(--chk2) 25%, transparent 25%, transparent 75%, var(--chk2) 75%);
+  background-size: 10px 10px; background-position: 0 0, 5px 5px; }
 .file .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .file .kind { font-size: 11px; color: var(--muted); }
-.file .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
-select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; width: 100%; }
+.file .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chev { width: 8px; height: 13px; color: var(--faint); flex: none; }
+.tag { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
+select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 7px; background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3' fill='none' stroke='%2398989f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 8px 13px;
+  padding: 5px 26px 5px 10px; cursor: pointer; max-width: 210px; }
 
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 3px; }
-.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 6px; border-radius: 6px; cursor: pointer; }
-.seg button:hover { color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px #3b4047; }
+.mats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mat { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0; cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 500; }
+.mat canvas { width: 100%; aspect-ratio: 3 / 2; border-radius: 9px; display: block; box-shadow: 0 0 0 1px var(--sep); transition: box-shadow .15s; background: #6e6e73; }
+.mat:hover canvas { box-shadow: 0 0 0 1px var(--fill-2); }
+.mat[aria-pressed="true"] { color: var(--ink); }
+.mat[aria-pressed="true"] canvas { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--accent); }
 
-.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.sw { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--muted); font-size: 12px; }
-.sw:hover { color: var(--ink); }
-.sw[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
-.chip { width: 100%; max-width: 54px; aspect-ratio: 1.5; border-radius: 6px; display: grid; place-items: center; font: 900 17px var(--f-display); }
-.chip.blind { background: #8a857d; color: #8a857d; text-shadow: -1px -1px 0 rgba(255,255,255,.55), 1px 1px 1px rgba(0,0,0,.55); }
-.chip.color { background: #8a857d; color: #2f4f8a; text-shadow: -1px -1px 0 rgba(255,255,255,.45), 1px 1px 1px rgba(0,0,0,.5); }
-.chip.gold { background: #3a3631; color: transparent; }
-.chip.gold span { background: linear-gradient(160deg, #fff1c2 0%, #e2b85c 38%, #8a5f1a 62%, #f3d58b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.6)); }
-.chip.silver { background: #3a3631; color: transparent; }
-.chip.silver span { background: linear-gradient(160deg, #ffffff 0%, #c4cad2 38%, #5d636b 62%, #e9edf2 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.6)); }
+.posrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 12px; }
+.grid9 { display: grid; grid-template-columns: repeat(3, 20px); gap: 5px; padding: 7px; border-radius: 9px; background: var(--fill); }
+.grid9 button { width: 20px; height: 14px; border: 0; border-radius: 4px; background: var(--fill-2); cursor: pointer; padding: 0; transition: background .15s; }
+.grid9 button:hover { background: var(--faint); }
+.grid9 button[aria-pressed="true"] { background: var(--accent); }
+.posrow .row, .light-side .row { padding: 0; min-height: 0; grid-template-columns: 30px minmax(0, 1fr) 52px; border: 0; }
+.quick { display: flex; gap: 6px; padding: 8px 12px; }
+.quick .btn { height: 26px; flex: 1; padding: 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 7px; }
 
-.pos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
-.grid9 { display: grid; grid-template-columns: repeat(3, 22px); gap: 4px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.grid9 button { width: 22px; height: 16px; border: 1px solid #3a3f46; background: transparent; border-radius: 3px; cursor: pointer; padding: 0; }
-.grid9 button:hover { border-color: var(--accent); }
-.grid9 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
-.pos .row { grid-template-columns: 30px minmax(0, 1fr) 58px; }
-.quick { display: flex; gap: 6px; }
-.quick .btn { padding: 4px 9px; font-size: 12px; font-family: var(--f-mono); }
-.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.lightrow { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; }
+.dial { width: 70px; height: 70px; touch-action: none; cursor: crosshair; display: block; border-radius: 50%; }
+.dial .ring { fill: var(--fill); }
+.dial .tick { stroke: var(--faint); stroke-width: 1; stroke-linecap: round; }
+.dial .ray { stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; opacity: .7; }
+.dial .sun { fill: #ffd60a; stroke: rgba(0,0,0,.15); }
+.dial .ctr { fill: var(--muted); }
+.light-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
-.light { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; }
-.dial { width: 64px; height: 64px; touch-action: none; cursor: crosshair; display: block; border-radius: 50%; }
-.dial .ring { fill: var(--surface); stroke: var(--line); }
-.dial .tick { stroke: #3b4047; stroke-width: 1; }
-.dial .ray { stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; }
-.dial .sun { fill: var(--accent); }
-.dial .ctr { fill: #6a6f77; }
-.light-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.light-side .row { grid-template-columns: 30px minmax(0, 1fr) 58px; }
-.lightname { color: var(--muted); font-size: 12px; }
-
-.hint { font-size: 12px; color: var(--muted); margin: 0; }
-.hint.warn { color: var(--accent); }
-.status { font-size: 12px; color: var(--muted); min-height: 1.4em; margin: 0; }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 20;
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-.modal-card { background: var(--chrome); border: 1px solid var(--line); border-radius: 12px; padding: 14px; max-width: 900px; width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 10px; }
-.modal-card img { max-height: 72vh; object-fit: contain; align-self: center; }
-.modal-card .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.note { font-size: 12px; color: var(--muted); margin: 7px 4px 0; line-height: 1.5; }
+.note.warn { color: #ff9f0a; }
+.cell .btn.primary.wide { width: 100%; height: 36px; border-radius: 10px; font-size: 14px; }
+.foot { margin: 22px 4px 0; font-size: 12px; color: var(--faint); }
+.foot a { color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @media (max-width: 900px) {
   html, body { height: auto; }
   .app { height: auto; display: block; }
+  .toolbar { position: sticky; top: 0; flex-wrap: wrap; }
+  .brand-text span, .tb-sep { display: none; }
   .work { grid-template-columns: minmax(0, 1fr); }
-  .stage { height: 64vh; min-height: 340px; }
-  .canvas-wrap { padding: 18px; }
+  .stage { height: 62vh; min-height: 340px; }
+  .canvas-wrap { padding: 16px; inset: 0 0 58px 0; }
+  .hud-tip { display: none; }
   .inspector { border-left: 0; overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); }
-  .brand span { display: none; }
 }
+@media (max-width: 520px) { .btn .lbl { display: none; } .btn:not(.primary):not(.icon) { width: 30px; padding: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="bar">
-    <div class="brand"><h1>浮雕水印</h1><span>图片只在本机浏览器处理，不会上传</span></div>
-    <a class="btn ghost" href="https://github.com/bulidesuovo/emboss-watermark" target="_blank" rel="noopener" style="text-decoration:none" title="开源代码">
-      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
-    <button class="btn" type="button" id="baseBtn">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 11l4-4 3 3 2-2 4 4"/><circle cx="11" cy="5.5" r="1.2"/></svg>更换底图</button>
-    <button class="btn" type="button" id="wmBtn">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 11V2.5M4.5 6L8 2.5 11.5 6M2.5 13.5h11"/></svg>上传水印 PNG</button>
+  <header class="toolbar">
+    <div class="brand">
+      <div class="appicon" aria-hidden="true">印</div>
+      <div class="brand-text"><strong>浮雕水印</strong><span>图片只在本机处理，不会上传</span></div>
+    </div>
+    <button class="btn icon" type="button" id="themeBtn" title="切换浅色 / 深色" aria-label="切换浅色或深色主题">
+      <svg id="icoMoon" viewBox="0 0 16 16" fill="currentColor"><path d="M6.2 1.4a6.6 6.6 0 108.4 8.4A5.6 5.6 0 016.2 1.4z"/></svg>
+      <svg id="icoSun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/></svg>
+    </button>
+    <a class="btn icon" href="https://github.com/bulidesuovo/emboss-watermark" target="_blank" rel="noopener" title="GitHub 开源代码" aria-label="GitHub 开源代码">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <span class="tb-sep"></span>
+    <button class="btn" type="button" id="baseBtn" title="更换底图">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 11.5l3.8-3.8 3 3 2-2 4.2 4.2"/><circle cx="11" cy="5.8" r="1.2"/></svg><span class="lbl">底图</span></button>
+    <button class="btn" type="button" id="wmBtn" title="上传水印 PNG">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2M4.8 5.2L8 2l3.2 3.2M2.5 10v2.5a1 1 0 001 1h9a1 1 0 001-1V10"/></svg><span class="lbl">水印</span></button>
     <button class="btn primary" type="button" id="exportBtn">导出</button>
     <input type="file" id="baseFile" accept="image/*" class="sr" aria-label="选择底图">
     <input type="file" id="wmFile" accept="image/png,image/webp,image/svg+xml,image/*" class="sr" aria-label="选择水印图片">
   </header>
 
-  <div class="work">
-    <div class="stage" id="stage">
+  <main class="work">
+    <section class="stage" id="stage" aria-label="预览">
       <div class="canvas-wrap" id="wrap">
-        <div class="frame" id="frame" tabindex="0" aria-label="预览：拖动移动水印，方向键微调">
+        <div class="frame" id="frame" tabindex="0" aria-label="预览：点水印选中后拖动，方向键微调">
           <canvas id="view" width="1200" height="800"></canvas>
-          <div class="box" id="box">
+          <div class="box" id="box" hidden>
             <span class="stem"></span>
-            <i class="h rot" data-h="rot" title="拖动旋转（按住 Shift 以 15° 吸附）"></i>
+            <i class="h rot" data-h="rot" title="拖动旋转（Shift 以 15° 吸附）"></i>
             <i class="h" data-h="nw"></i><i class="h" data-h="ne"></i><i class="h" data-h="sw"></i><i class="h" data-h="se"></i>
           </div>
-          <span class="badge" id="badge" hidden></span>
         </div>
       </div>
-      <div class="stage-foot">
-        <span class="grow">点水印选中后拖动 · 拖四角缩放 · 拖顶部圆点旋转 · 点空白处取消选中 · 双击任意位置把水印移过去</span>
-        <span class="mono" id="metaR"></span>
-        <button class="btn ghost" type="button" id="compareBtn">按住看原图</button>
+      <div class="badge" id="badge" hidden></div>
+      <div class="hud">
+        <button class="hud-btn" type="button" id="compareBtn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/><path d="M8 2.5h4.5a2 2 0 012 2v7a2 2 0 01-2 2H8z" fill="currentColor" stroke="none" opacity=".35"/></svg>按住对比</button>
+        <span class="hud-sep"></span>
+        <span class="hud-meta" id="metaR"></span>
+        <span class="hud-sep"></span>
+        <span class="hud-tip">点水印编辑 · 点空白处看效果 · 双击移到此处</span>
       </div>
-    </div>
+    </section>
 
-    <aside class="inspector">
-      <section class="sec" aria-labelledby="h-src">
-        <h2 id="h-src">素材</h2>
-        <div class="file" id="baseDrop">
+    <aside class="inspector" aria-label="设置">
+      <div class="gh">素材</div>
+      <div class="group">
+        <button class="file" type="button" id="baseDrop">
           <img class="thumb" id="baseThumb" alt="">
-          <div class="info"><span class="kind">底图</span><span class="name" id="baseName"></span></div>
-        </div>
-        <div class="file" id="wmDrop">
+          <span class="info"><span class="kind">底图</span><span class="name" id="baseName"></span></span>
+          <svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l5 5-5 5"/></svg>
+        </button>
+        <button class="file" type="button" id="wmDrop">
           <img class="thumb" id="wmThumb" alt="">
-          <div class="info"><span class="kind">水印</span><span class="name" id="wmName"></span></div>
-        </div>
-        <div class="row" style="grid-template-columns:52px minmax(0,1fr)">
+          <span class="info"><span class="kind">水印</span><span class="name" id="wmName"></span></span>
+          <svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l5 5-5 5"/></svg>
+        </button>
+        <div class="cell">
           <label for="shape">取形</label>
           <select id="shape">
-            <option value="alpha">按透明度（透明背景 PNG）</option>
+            <option value="alpha">按透明度</option>
             <option value="dark">按深色部分（白底图）</option>
             <option value="light">按浅色部分（黑底图）</option>
           </select>
         </div>
-        <p class="hint" id="shapeHint" hidden></p>
-      </section>
+      </div>
+      <p class="note warn" id="shapeHint" hidden></p>
 
-      <section class="sec" aria-labelledby="h-pos">
-        <h2 id="h-pos">位置 · 大小 · 角度</h2>
-        <div class="pos">
+      <div class="gh">材质</div>
+      <div class="group">
+        <div class="cell"><div class="seg" role="group" aria-label="压印方向">
+          <button type="button" data-seg="mode" data-v="raise">浮雕</button>
+          <button type="button" data-seg="mode" data-v="sink">凹刻</button>
+        </div></div>
+        <div class="cell col"><div class="mats" role="group" aria-label="材质">
+          <button type="button" class="mat" data-seg="material" data-v="blind"><canvas width="240" height="160"></canvas><span>素压</span></button>
+          <button type="button" class="mat" data-seg="material" data-v="color"><canvas width="240" height="160"></canvas><span>原色</span></button>
+          <button type="button" class="mat" data-seg="material" data-v="gold"><canvas width="240" height="160"></canvas><span>烫金</span></button>
+          <button type="button" class="mat" data-seg="material" data-v="silver"><canvas width="240" height="160"></canvas><span>烫银</span></button>
+        </div></div>
+        <div id="fillWrap"><div data-row="fill" data-label="颜色"></div></div>
+      </div>
+
+      <div class="gh">位置与大小</div>
+      <div class="group">
+        <div class="posrow">
           <div class="grid9" id="grid9" role="group" aria-label="快速定位">
             <button type="button" data-p="0" aria-label="左上"></button><button type="button" data-p="1" aria-label="上中"></button><button type="button" data-p="2" aria-label="右上"></button>
             <button type="button" data-p="3" aria-label="左中"></button><button type="button" data-p="4" aria-label="居中"></button><button type="button" data-p="5" aria-label="右中"></button>
@@ -259,45 +335,31 @@ select { font: inherit; color: var(--ink); background: var(--surface); border: 1
         </div>
         <div data-row="x" data-label="水平"></div>
         <div data-row="y" data-label="垂直"></div>
-        <label class="check"><input type="checkbox" id="tile"> 平铺满图</label>
+        <div class="cell"><label for="tile">平铺满图</label><input type="checkbox" class="switch" id="tile"></div>
         <div id="gapWrap"><div data-row="gap" data-label="间距"></div></div>
-      </section>
+      </div>
 
-      <section class="sec" aria-labelledby="h-mat">
-        <h2 id="h-mat">材质</h2>
-        <div class="seg" role="group" aria-label="压印方向">
-          <button type="button" data-seg="mode" data-v="raise">浮雕 · 凸起</button>
-          <button type="button" data-seg="mode" data-v="sink">凹刻 · 下陷</button>
-        </div>
-        <div class="swatches" role="group" aria-label="材质">
-          <button type="button" class="sw" data-seg="material" data-v="blind"><span class="chip blind">印</span>素压</button>
-          <button type="button" class="sw" data-seg="material" data-v="color"><span class="chip color">印</span>原色</button>
-          <button type="button" class="sw" data-seg="material" data-v="gold"><span class="chip gold"><span>印</span></span>烫金</button>
-          <button type="button" class="sw" data-seg="material" data-v="silver"><span class="chip silver"><span>印</span></span>烫银</button>
-        </div>
-        <div id="fillWrap"><div data-row="fill" data-label="颜色"></div></div>
-      </section>
-
-      <section class="sec" aria-labelledby="h-3d">
-        <h2 id="h-3d">立体</h2>
-        <div class="seg" role="group" aria-label="斜面样式">
-          <button type="button" data-seg="profile" data-v="smooth">圆润斜面</button>
-          <button type="button" data-seg="profile" data-v="chisel">硬朗斜面</button>
-        </div>
-        <div data-row="bevel" data-label="斜面宽"></div>
+      <div class="gh">立体</div>
+      <div class="group">
+        <div class="cell"><div class="seg" role="group" aria-label="斜面样式">
+          <button type="button" data-seg="profile" data-v="soft">柔和</button>
+          <button type="button" data-seg="profile" data-v="round">圆润</button>
+          <button type="button" data-seg="profile" data-v="chisel">硬朗</button>
+        </div></div>
+        <div data-row="bevel" data-label="斜面"></div>
         <div data-row="depth" data-label="深度"></div>
         <div data-row="soft" data-label="柔化"></div>
-      </section>
+      </div>
 
-      <section class="sec" aria-labelledby="h-light">
-        <h2 id="h-light">光照 <span class="lightname" id="lightName"></span></h2>
-        <div class="light">
-          <svg class="dial" id="dial" viewBox="0 0 64 64" tabindex="0" role="slider" aria-label="光源方位" aria-valuemin="0" aria-valuemax="359">
-            <circle class="ring" cx="32" cy="32" r="30.5"></circle>
+      <div class="gh">光照 <small id="lightName"></small></div>
+      <div class="group">
+        <div class="lightrow">
+          <svg class="dial" id="dial" viewBox="0 0 70 70" tabindex="0" role="slider" aria-label="光源方位" aria-valuemin="0" aria-valuemax="359">
+            <circle class="ring" cx="35" cy="35" r="34"></circle>
             <g id="ticks"></g>
-            <circle class="ctr" cx="32" cy="32" r="2"></circle>
-            <line class="ray" id="dialLine" x1="32" y1="32" x2="12" y2="12"></line>
-            <circle class="sun" id="dialSun" cx="12" cy="12" r="5"></circle>
+            <line class="ray" id="dialLine" x1="35" y1="35" x2="15" y2="15"></line>
+            <circle class="ctr" cx="35" cy="35" r="2"></circle>
+            <circle class="sun" id="dialSun" cx="15" cy="15" r="6"></circle>
           </svg>
           <div class="light-side">
             <div data-row="az" data-label="方位"></div>
@@ -309,29 +371,23 @@ select { font: inherit; color: var(--ink); background: var(--surface); border: 1
         <div data-row="gloss" data-label="光泽"></div>
         <div data-row="drop" data-label="投影"></div>
         <div data-row="opacity" data-label="不透明"></div>
-      </section>
+      </div>
 
-      <section class="sec" aria-labelledby="h-out">
-        <h2 id="h-out">导出</h2>
-        <div class="seg" role="group" aria-label="导出格式">
+      <div class="gh">导出</div>
+      <div class="group">
+        <div class="cell"><div class="seg" role="group" aria-label="导出格式">
           <button type="button" data-seg="fmt" data-v="png">PNG</button>
           <button type="button" data-seg="fmt" data-v="jpg">JPG</button>
           <button type="button" data-seg="fmt" data-v="webp">WebP</button>
-        </div>
+        </div></div>
         <div id="qWrap"><div data-row="q" data-label="质量"></div></div>
-        <p class="hint" id="fmtHint"></p>
-        <button class="btn primary" type="button" id="exportBtn2" style="justify-content:center;padding:10px">导出原尺寸</button>
-        <p class="status" id="status" role="status"></p>
-      </section>
+        <div class="cell"><button class="btn primary wide" type="button" id="exportBtn2">导出</button></div>
+      </div>
+      <p class="note" id="fmtHint"></p>
+      <p class="note" id="status" role="status"></p>
+      <p class="foot">开源项目 · MIT 许可 · <a href="https://github.com/bulidesuovo/emboss-watermark" target="_blank" rel="noopener">GitHub</a></p>
     </aside>
-  </div>
-</div>
-
-<div class="modal" id="modal" hidden>
-  <div class="modal-card">
-    <div class="top"><span>右键或长按图片即可保存</span><button class="btn" type="button" id="modalClose">关闭</button></div>
-    <img id="modalImg" alt="导出结果">
-  </div>
+  </main>
 </div>
 
 <script>
@@ -343,10 +399,10 @@ const vctx = view.getContext('2d', { willReadFrequently: true });
 const maskCv = document.createElement('canvas');
 const mctx = maskCv.getContext('2d', { willReadFrequently: true });
 
-/* ---------------- state ---------------- */
+/* ================= state ================= */
 const P = {
   margin: { min: 0, max: 15, step: 0.5, unit: '%' },
-  size: { min: 3, max: 100, step: 0.5, unit: '%' },
+  size: { min: 2, max: 100, step: 0.5, unit: '%' },
   rot: { min: -180, max: 180, step: 1, unit: '°' },
   x: { min: 0, max: 100, step: 0.1, unit: '%' },
   y: { min: 0, max: 100, step: 0.1, unit: '%' },
@@ -365,17 +421,17 @@ const P = {
   q: { min: 50, max: 100, step: 1, unit: '' },
 };
 const S = {
-  base: null, baseFile: 'sample', wm: null,
+  base: null, baseFile: 'sample', wm: null, wmId: 0,
   x: 79, y: 84, size: 30, rot: 0, margin: 4, preset: 8, tile: false, gap: 80, selected: false,
   mode: 'raise', material: 'blind', fill: 85,
-  profile: 'smooth', bevel: 4, depth: 120, soft: 30,
-  az: 135, alt: 35, hi: 75, sh: 70, gloss: 25, drop: 40, opacity: 100,
+  profile: 'round', bevel: 4, depth: 110, soft: 35,
+  az: 135, alt: 35, hi: 60, sh: 60, gloss: 15, drop: 35, opacity: 100,
   shape: 'alpha', fmt: 'png', q: 95, compare: false,
 };
 const dims = (src) => ({ w: src.naturalWidth || src.width, h: src.naturalHeight || src.height });
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-/* ---------------- samples (shown as examples) ---------------- */
+/* ================= samples ================= */
 function sampleBase() {
   const W = 1800, H = 1200, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -417,11 +473,11 @@ function sampleMark() {
   g.beginPath(); g.moveTo(66, 198); g.lineTo(126, 104); g.lineTo(162, 152); g.lineTo(186, 124); g.lineTo(236, 198); g.closePath(); g.fill();
   g.beginPath(); g.arc(192, 86, 17, 0, Math.PI * 2); g.fill();
   g.font = '900 132px "Noto Serif SC", "Songti SC", serif'; g.fillText('远山', 300, 178);
-  g.font = '700 40px "Noto Sans SC", system-ui, sans-serif'; g.fillText('SAMPLE  STUDIO', 306, 244);
+  g.font = '600 40px "Noto Sans SC", -apple-system, system-ui, sans-serif'; g.fillText('SAMPLE  STUDIO', 306, 244);
   return c;
 }
 
-/* ---------------- image math ---------------- */
+/* ================= image math ================= */
 function blurH(src, dst, w, h, b) {
   const inv = 1 / (2 * b + 1);
   for (let y = 0; y < h; y++) {
@@ -448,9 +504,10 @@ function blurV(src, dst, w, h, b) {
     }
   }
 }
+// Repeated box blur ≈ Gaussian.
 function blur(arr, tmp, w, h, b, passes) { if (b < 1) return; for (let k = 0; k < passes; k++) { blurH(arr, tmp, w, h, b); blurV(tmp, arr, w, h, b); } }
 
-// Exact Euclidean distance transform (Felzenszwalb & Huttenlocher), squared distances in place.
+// Exact Euclidean distance transform (Felzenszwalb & Huttenlocher) on squared distances, in place.
 const INF = 1e20;
 let eF, eD, eV, eZ;
 function edt1d(n) {
@@ -482,15 +539,17 @@ function ramp(stops, t, out) {
     }
   }
 }
+// Smooth saturation: 0→0, grows ~2x near zero, approaches 1. Avoids hard clipped bands.
+const comp = (x) => 1 - 1 / (1 + x * (2 + 2 * x));
 
-/* ---------------- render ---------------- */
+/* ================= render ================= */
 // Halve a large watermark step by step before the final draw; one big downscale loses edges.
-let wmCache = { src: null, key: 0, cv: null };
+const wmCache = new Map();
 function wmSource(targetW) {
   const { w, h } = dims(S.wm);
   if (targetW * 2 >= w) return S.wm;
-  const key = Math.round(targetW);
-  if (wmCache.src === S.wm && wmCache.key === key) return wmCache.cv;
+  const key = S.wmId + ':' + Math.round(targetW);
+  if (wmCache.has(key)) return wmCache.get(key);
   let cur = S.wm, cw = w, ch = h;
   while (cw / 2 > targetW) {
     const nw = Math.max(1, Math.round(cw / 2)), nh = Math.max(1, Math.round(ch / 2));
@@ -498,7 +557,8 @@ function wmSource(targetW) {
     const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(cur, 0, 0, nw, nh); cur = c; cw = nw; ch = nh;
   }
-  wmCache = { src: S.wm, key, cv: cur };
+  if (wmCache.size > 8) wmCache.delete(wmCache.keys().next().value);
+  wmCache.set(key, cur);
   return cur;
 }
 function layout(W, H) {
@@ -521,38 +581,44 @@ function positions(W, H, L) {
   }
   return pts;
 }
-// All effect lengths are relative to the watermark's own size, so shrinking it shrinks the bevel too.
+// Every effect length is relative to the watermark's own size, so the look is identical at any scale.
 function params(L) {
   const bevel = Math.max(0.6, S.bevel / 100 * Math.min(L.wmW, L.wmH));
   const depthK = S.depth / 100;
-  const softR = Math.round(S.soft / 100 * bevel * 0.7);
-  const dist = Math.max(1, bevel * depthK * 0.7);
-  const shR = Math.max(1, Math.round(bevel * 0.5 + dist * 0.5));
-  const pad = Math.ceil(bevel + softR * 2 + dist + shR * 2 + 4);
+  const softPx = 0.45 + S.soft / 100 * bevel * 0.45;
+  const dist = Math.max(0.8, bevel * depthK * 0.55);
+  const shR = Math.max(1, bevel * 0.35 + dist * 0.6);
+  const pad = Math.ceil(bevel + softPx * 3 + dist + shR * 2.5 + 4);
   const az = S.az * Math.PI / 180, alt = S.alt * Math.PI / 180;
   const lx = Math.cos(az), ly = -Math.sin(az);
-  return { bevel, depthK, softR, dist, shR, pad, lx, ly,
-    Lx: Math.cos(alt) * lx, Ly: Math.cos(alt) * ly, Lz: Math.sin(alt) };
+  return { bevel, depthK, softPx, dist, shR, pad, lx, ly, Lx: Math.cos(alt) * lx, Ly: Math.cos(alt) * ly, Lz: Math.sin(alt) };
 }
 
-function processRegion(ctx, W, H, L, pts, k, x0, y0, x1, y1) {
+/*  Pipeline per region (all heavy arrays at ss× supersampled resolution):
+    1. draw the watermark mask, read its coverage (anti-aliased alpha)
+    2. signed distance field with sub-pixel edges (two EDTs seeded from the coverage, as in TinySDF)
+    3. height = bevel profile of the inside distance; Gaussian-like smoothing rounds creases
+    4. Sobel normals → Lambert + Blinn-style specular against a tilted light; soft cast / inner shadow
+    5. shade each subsample against the base colour and average down → clean anti-aliased edges   */
+function processRegion(ctx, W, H, L, pts, k, x0, y0, x1, y1, ss) {
   const ex0 = Math.max(0, x0 - k.pad), ey0 = Math.max(0, y0 - k.pad);
   const ex1 = Math.min(W, x1 + k.pad), ey1 = Math.min(H, y1 + k.pad);
-  const rw = ex1 - ex0, rh = ey1 - ey0, n = rw * rh;
-  maskCv.width = rw; maskCv.height = rh;
+  const rw = ex1 - ex0, rh = ey1 - ey0;
+  const sw = rw * ss, sh = rh * ss, n = sw * sh;
+  maskCv.width = sw; maskCv.height = sh;
   mctx.imageSmoothingEnabled = true; mctx.imageSmoothingQuality = 'high';
   const rad = Math.hypot(L.bw, L.bh) / 2 + 2;
   let drew = false;
   for (const [px, py] of pts) {
     if (px + rad < ex0 || px - rad > ex1 || py + rad < ey0 || py - rad > ey1) continue;
-    mctx.setTransform(1, 0, 0, 1, px - ex0, py - ey0); mctx.rotate(L.rot);
+    mctx.setTransform(ss, 0, 0, ss, (px - ex0) * ss, (py - ey0) * ss); mctx.rotate(L.rot);
     mctx.drawImage(L.src, -L.wmW / 2, -L.wmH / 2, L.wmW, L.wmH); drew = true;
   }
   mctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!drew) return;
-  const md = mctx.getImageData(0, 0, rw, rh).data;
+  const md = mctx.getImageData(0, 0, sw, sh).data;
 
-  // coverage 0..1
+  // 1. coverage
   const a = new Float32Array(n);
   const mode = S.shape;
   for (let i = 0, p = 0; i < n; i++, p += 4) {
@@ -563,100 +629,117 @@ function processRegion(ctx, W, H, L, pts, k, x0, y0, x1, y1) {
       a[i] = al * clamp(((mode === 'dark' ? 1 - l : l) - 0.1) / 0.8, 0, 1);
     }
   }
-  // bevel height from true distance to the edge
-  const g = new Float64Array(n);
-  for (let i = 0; i < n; i++) g[i] = a[i] >= 0.5 ? INF : 0;
-  edt2d(g, rw, rh);
-  const hgt = new Float32Array(n), tmp = new Float32Array(n);
-  const chisel = S.profile === 'chisel', bev = k.bevel;
-  const hScale = bev * k.depthK * (S.mode === 'raise' ? 1 : -1);
+  // 2. sub-pixel signed distance (inside positive), in supersampled px
+  const go = new Float64Array(n), gi = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    if (a[i] < 0.5) { hgt[i] = 0; continue; }
-    const t = clamp((Math.sqrt(g[i]) - 0.5 + (a[i] - 0.5)) / bev, 0, 1);
-    hgt[i] = (chisel ? t : Math.sin(t * Math.PI / 2)) * hScale;
+    const v = a[i];
+    if (v >= 0.999) { go[i] = 0; gi[i] = INF; }
+    else if (v <= 0.001) { go[i] = INF; gi[i] = 0; }
+    else { const d = 0.5 - v; go[i] = d > 0 ? d * d : 0; gi[i] = d < 0 ? d * d : 0; }
   }
-  if (k.softR >= 1) blur(hgt, tmp, rw, rh, k.softR, 2);
-  else if (bev >= 2) blur(hgt, tmp, rw, rh, 1, 1);
+  edt2d(go, sw, sh); edt2d(gi, sw, sh);
+  // 3. height field in output px
+  const hgt = new Float32Array(n), tmp = new Float32Array(n);
+  const bev = k.bevel, prof = S.profile;
+  const hScale = bev * k.depthK * (S.mode === 'raise' ? 1 : -1);
+  const invS = 1 / ss;
+  for (let i = 0; i < n; i++) {
+    const sd = (Math.sqrt(gi[i]) - Math.sqrt(go[i])) * invS;
+    if (sd <= 0) { hgt[i] = 0; continue; }
+    const t = sd >= bev ? 1 : sd / bev;
+    const p = prof === 'chisel' ? t : prof === 'soft' ? t * t * (3 - 2 * t) : t * (2 - t);
+    hgt[i] = p * hScale;
+  }
+  blur(hgt, tmp, sw, sh, Math.max(1, Math.round(k.softPx * ss * 0.8)), 3);
   // soft coverage for cast / inner shadow
   const B = Float32Array.from(a);
-  blur(B, tmp, rw, rh, k.shR, 2);
+  blur(B, tmp, sw, sh, Math.max(1, Math.round(k.shR * ss * 0.6)), 3);
 
+  // 4–5. shade
   const cw = x1 - x0, ch = y1 - y0;
   const img = ctx.getImageData(x0, y0, cw, ch), d = img.data;
   const { Lx, Ly, Lz } = k;
   const raise = S.mode === 'raise';
   const mat = S.material, metal = mat === 'gold' || mat === 'silver';
   const stops = RAMPS[mat];
-  const hi = S.hi / 100, sh = S.sh / 100, gloss = S.gloss / 100, drop = S.drop / 100, op = S.opacity / 100, fill = S.fill / 100;
-  const shin = metal ? 18 : 28;
+  const hi = S.hi / 100, shd = S.sh / 100, gloss = S.gloss / 100, drop = S.drop / 100, op = S.opacity / 100, fill = S.fill / 100;
+  const shin = metal ? 16 : 30;
   const flatR = Math.max(0, 2 * Lz * Lz - Lz), specFlat = Math.pow(flatR, shin);
-  const sox = Math.round(k.lx * k.dist), soy = Math.round(k.ly * k.dist);
+  const sox = Math.round(k.lx * k.dist * ss), soy = Math.round(k.ly * k.dist * ss);
   const col = [0, 0, 0];
   const sheenK = 2 * Math.PI / Math.max(20, L.wmW * 0.9);
+  const g8 = 0.125 * ss, inv2 = 1 / (ss * ss);
+  const hiDen = 1 / (1 - Lz + 0.05), shDen = 1 / (Lz + 0.25);
 
   for (let y = 0; y < ch; y++) {
     const yy = y + y0 - ey0;
-    const up = yy > 0 ? -rw : 0, dn = yy < rh - 1 ? rw : 0;
-    const syy = clamp(yy + soy, 0, rh - 1) * rw;
     for (let x = 0; x < cw; x++) {
       const xx = x + x0 - ex0;
-      const i = yy * rw + xx;
-      const m = a[i];
-      const lf = xx > 0 ? -1 : 0, rt = xx < rw - 1 ? 1 : 0;
-      const gx = (hgt[i + rt] - hgt[i + lf]) * 0.5, gy = (hgt[i + dn] - hgt[i + up]) * 0.5;
-      const bs = B[syy + clamp(xx + sox, 0, rw - 1)];
-      let shadow = 0;
-      if (drop > 0) shadow = raise ? bs * (1 - m) : (1 - bs) * m;
-      if (gx === 0 && gy === 0 && m === 0 && shadow < 0.002) continue;
-
       const p = (y * cw + x) * 4;
       const o0 = d[p], o1 = d[p + 1], o2 = d[p + 2];
-      let r = o0, gg = o1, b = o2;
-      // surface normal and light
-      const inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
-      const nx = -gx * inv, ny = -gy * inv, nz = inv;
-      const ndl = nx * Lx + ny * Ly + nz * Lz;
-      const rz = 2 * ndl * nz - Lz;
-      const spec = rz > 0 ? Math.pow(rz, shin) : 0;
-
-      if (metal && m > 0) {
-        const sheen = 0.07 * Math.sin((ex0 + xx + (ey0 + yy) * 0.6) * sheenK);
-        ramp(stops, clamp(0.12 + 0.95 * ndl + sheen, 0, 1), col);
-        const sp = spec * (0.4 + gloss * 1.6) * 255;
-        const t = m;
-        r += (col[0] + sp - r) * t; gg += (col[1] + sp - gg) * t; b += (col[2] + sp - b) * t;
-      } else {
-        if (mat === 'color' && m > 0) {
-          const t = m * fill, q = i * 4;
-          r += (md[q] - r) * t; gg += (md[q + 1] - gg) * t; b += (md[q + 2] - b) * t;
+      let ar = 0, ag = 0, ab = 0, touched = false;
+      for (let sy = 0; sy < ss; sy++) {
+        const Y = yy * ss + sy;
+        const ym = Y > 0 ? -sw : 0, yp = Y < sh - 1 ? sw : 0;
+        const sRow = clamp(Y + soy, 0, sh - 1) * sw;
+        for (let sx = 0; sx < ss; sx++) {
+          const X = xx * ss + sx, j = Y * sw + X;
+          const xm = X > 0 ? -1 : 0, xp = X < sw - 1 ? 1 : 0;
+          const m = a[j];
+          const gx = (hgt[j + ym + xp] + 2 * hgt[j + xp] + hgt[j + yp + xp] - hgt[j + ym + xm] - 2 * hgt[j + xm] - hgt[j + yp + xm]) * g8;
+          const gy = (hgt[j + yp + xm] + 2 * hgt[j + yp] + hgt[j + yp + xp] - hgt[j + ym + xm] - 2 * hgt[j + ym] - hgt[j + ym + xp]) * g8;
+          const bs = B[sRow + clamp(X + sox, 0, sw - 1)];
+          const shadow = drop > 0 ? (raise ? bs * (1 - m) : (1 - bs) * m) : 0;
+          if (gx === 0 && gy === 0 && m === 0 && shadow < 0.002) { ar += o0; ag += o1; ab += o2; continue; }
+          touched = true;
+          let r = o0, g = o1, b = o2;
+          const inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+          const nx = -gx * inv, ny = -gy * inv, nz = inv;
+          const ndl = nx * Lx + ny * Ly + nz * Lz;
+          const rz = 2 * ndl * nz - Lz;
+          const spec = rz > 0 ? Math.pow(rz, shin) : 0;
+          if (metal && m > 0) {
+            const sheen = 0.07 * Math.sin((ex0 + X * invS + (ey0 + Y * invS) * 0.6) * sheenK);
+            ramp(stops, clamp(0.12 + 0.95 * ndl + sheen, 0, 1), col);
+            const sp = spec * (0.4 + gloss * 1.6) * 255;
+            r += (col[0] + sp - r) * m; g += (col[1] + sp - g) * m; b += (col[2] + sp - b) * m;
+          } else {
+            if (mat === 'color' && m > 0) {
+              const t = m * fill, q = j * 4;
+              r += (md[q] - r) * t; g += (md[q + 1] - g) * t; b += (md[q + 2] - b) * t;
+            }
+            const delta = ndl - Lz;
+            if (delta > 0) {
+              const t = comp(delta * hiDen) * hi;
+              r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t;
+            } else if (delta < 0) {
+              const t = 1 - comp(-delta * shDen) * shd * 0.92;
+              r *= t; g *= t; b *= t;
+            }
+            const s = (spec - specFlat) * gloss * 1.4;
+            if (s > 0) { const t = comp(s); r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t; }
+            if (!raise && m > 0) { const t = 1 - m * 0.06 * shd; r *= t; g *= t; b *= t; }
+          }
+          if (shadow > 0) { const t = 1 - comp(shadow) * drop * 0.7; r *= t; g *= t; b *= t; }
+          ar += r; ag += g; ab += b;
         }
-        const delta = ndl - Lz;
-        if (delta > 0) {
-          const t = Math.min(1, delta / (1 - Lz + 0.05) * 1.25) * hi;
-          r += (255 - r) * t; gg += (255 - gg) * t; b += (255 - b) * t;
-        } else if (delta < 0) {
-          const t = 1 - Math.min(1, -delta / (Lz + 0.25) * 1.25) * sh;
-          r *= t; gg *= t; b *= t;
-        }
-        const s = (spec - specFlat) * gloss * 1.4;
-        if (s > 0) { const t = Math.min(1, s); r += (255 - r) * t; gg += (255 - gg) * t; b += (255 - b) * t; }
-        if (!raise && m > 0) { const t = 1 - m * 0.06 * sh; r *= t; gg *= t; b *= t; }
       }
-      if (shadow > 0) { const t = 1 - Math.min(1, shadow) * drop * 0.75; r *= t; gg *= t; b *= t; }
-      if (op < 1) { r = o0 + (r - o0) * op; gg = o1 + (gg - o1) * op; b = o2 + (b - o2) * op; }
-      d[p] = r; d[p + 1] = gg; d[p + 2] = b;
+      if (!touched) continue;
+      let r = ar * inv2, g = ag * inv2, b = ab * inv2;
+      if (op < 1) { r = o0 + (r - o0) * op; g = o1 + (g - o1) * op; b = o2 + (b - o2) * op; }
+      d[p] = r; d[p + 1] = g; d[p + 2] = b;
     }
   }
   ctx.putImageData(img, x0, y0);
 }
 
-function renderTo(ctx, W, H, plain) {
+function renderTo(ctx, W, H, plain, ss) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(S.base, 0, 0, W, H);
   if (!S.wm || plain) return;
   const L = layout(W, H), k = params(L), pts = positions(W, H, L);
-  L.src = wmSource(L.wmW);
+  L.src = wmSource(L.wmW * ss);
   let x0 = 0, y0 = 0, x1 = W, y1 = H;
   if (!S.tile) {
     const p = k.pad;
@@ -664,13 +747,13 @@ function renderTo(ctx, W, H, plain) {
     y0 = Math.max(0, Math.floor(L.cy - L.bh / 2 - p)); y1 = Math.min(H, Math.ceil(L.cy + L.bh / 2 + p));
   }
   if (x1 - x0 < 2 || y1 - y0 < 2) return;
-  const rows = Math.max(128, Math.floor(2.5e6 / (x1 - x0)));
-  for (let ys = y0; ys < y1; ys += rows) processRegion(ctx, W, H, L, pts, k, x0, ys, x1, Math.min(y1, ys + rows));
+  const rows = Math.max(32, Math.floor(2.4e6 / ((x1 - x0) * ss * ss)));
+  for (let ys = y0; ys < y1; ys += rows) processRegion(ctx, W, H, L, pts, k, x0, ys, x1, Math.min(y1, ys + rows), ss);
 }
 
-/* ---------------- preview ---------------- */
-// Preview: while dragging, render at a light resolution; once input settles, re-render at
-// screen resolution × devicePixelRatio (up to the original size) so the preview is sharp.
+/* ================= preview ================= */
+// While dragging: light resolution, no supersampling. Once input settles: screen resolution × DPR
+// with 2× supersampling, so the preview matches the export.
 let queued = false, lastInput = 0, sharpTimer = 0;
 function refresh() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; renderPreview(); }); } }
 function schedule() { lastInput = performance.now(); refresh(); }
@@ -701,9 +784,15 @@ function renderPreview() {
   const k = previewK(fast), { w, h } = dims(S.base);
   const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
   if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
-  renderTo(vctx, W, H, S.compare);
+  let ss = 1;
+  if (!fast && S.wm) {
+    const L = layout(W, H), area = S.tile ? W * H : (L.bw + 40) * (L.bh + 40);
+    ss = area * 4 <= 9e6 ? 2 : 1;
+  }
+  renderTo(vctx, W, H, S.compare, ss);
   clearTimeout(sharpTimer);
-  if (fast && previewK(true) !== previewK(false)) sharpTimer = setTimeout(refresh, 200);
+  if (fast) sharpTimer = setTimeout(refresh, 200);
+  else thumbsSoon();
   updateBox(); syncUI();
 }
 function updateBox() {
@@ -717,19 +806,46 @@ function updateBox() {
   box.style.transform = `translate(${S.x / 100 * fw - bw / 2}px, ${S.y / 100 * fh - bh / 2}px) rotate(${S.rot}deg)`;
 }
 
-/* ---------------- controls ---------------- */
+/* material thumbnails: the real renderer on a small neutral plate */
+let thumbKey = '', thumbTimer = 0;
+const plate = (() => {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 160;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 160);
+  gr.addColorStop(0, '#8e8e93'); gr.addColorStop(1, '#6c6c70'); g.fillStyle = gr; g.fillRect(0, 0, 240, 160);
+  return c;
+})();
+function thumbsSoon() {
+  const key = [S.wmId, S.shape, S.mode, S.profile, S.bevel, S.depth, S.soft, S.az, S.alt, S.hi, S.sh, S.drop, S.fill].join('|');
+  if (key === thumbKey || !S.wm) return;
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => { thumbKey = key; renderThumbs(); }, 120);
+}
+function renderThumbs() {
+  const keep = { base: S.base, x: S.x, y: S.y, size: S.size, rot: S.rot, tile: S.tile, material: S.material, gloss: S.gloss, opacity: S.opacity };
+  const { w, h } = dims(S.wm);
+  Object.assign(S, { base: plate, x: 50, y: 50, rot: 0, tile: false, opacity: 100, size: Math.min(80, 62 * (160 / 240) * (w / h)) });
+  $$('.mat').forEach((btn) => {
+    const m = btn.dataset.v, metal = m === 'gold' || m === 'silver';
+    S.material = m; S.gloss = metal ? 60 : 15;
+    const cv = btn.querySelector('canvas');
+    renderTo(cv.getContext('2d', { willReadFrequently: true }), 240, 160, false, 1);
+  });
+  Object.assign(S, keep);
+}
+
+/* ================= controls ================= */
 $$('[data-row]').forEach((el) => {
   const k = el.dataset.row, p = P[k], label = el.dataset.label;
   el.outerHTML = `<div class="row"><label for="${k}">${label}</label><input type="range" id="${k}" min="${p.min}" max="${p.max}" step="${p.step}">` +
-    `<span class="numwrap"><input type="number" class="num" id="n-${k}" min="${p.min}" max="${p.max}" step="${p.step}" aria-label="${label}数值"><i>${p.unit}</i></span></div>`;
+    `<span class="val"><input type="number" class="num" id="n-${k}" min="${p.min}" max="${p.max}" step="${p.step}" aria-label="${label}数值"><i>${p.unit}</i></span></div>`;
 });
 const ticks = $('#ticks');
-for (let i = 0; i < 8; i++) {
-  const a = i * Math.PI / 4, l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  l.setAttribute('class', 'tick'); l.setAttribute('x1', 32 + Math.cos(a) * 26); l.setAttribute('y1', 32 - Math.sin(a) * 26);
-  l.setAttribute('x2', 32 + Math.cos(a) * 29); l.setAttribute('y2', 32 - Math.sin(a) * 29); ticks.append(l);
+for (let i = 0; i < 12; i++) {
+  const a = i * Math.PI / 6, l = document.createElementNS('http://www.w3.org/2000/svg', 'line'), r0 = i % 3 ? 29 : 27;
+  l.setAttribute('class', 'tick'); l.setAttribute('x1', 35 + Math.cos(a) * r0); l.setAttribute('y1', 35 - Math.sin(a) * r0);
+  l.setAttribute('x2', 35 + Math.cos(a) * 31); l.setAttribute('y2', 35 - Math.sin(a) * 31); ticks.append(l);
 }
-const fmtNum = (k, v) => { const st = P[k].step; return st < 1 ? (+v).toFixed(st < 0.5 ? 1 : 1).replace(/\.0$/, '') : String(Math.round(v)); };
+const fmtNum = (k, v) => P[k].step < 1 ? String(Math.round(v * 10) / 10) : String(Math.round(v));
 function select(v) { if (S.selected !== v) { S.selected = v; updateBox(); } }
 function onParam(k) {
   if (['x', 'y', 'size', 'rot', 'margin'].includes(k)) S.selected = true;
@@ -759,18 +875,18 @@ function syncUI() {
   $('#fillWrap').hidden = S.material !== 'color';
   $$('[data-seg]').forEach((b) => b.setAttribute('aria-pressed', String(S[b.dataset.seg] === b.dataset.v)));
   $$('#grid9 button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === S.preset)));
-  const a = S.az * Math.PI / 180, ex = 32 + Math.cos(a) * 20, ey = 32 - Math.sin(a) * 20;
+  const a = S.az * Math.PI / 180, ex = 35 + Math.cos(a) * 22, ey = 35 - Math.sin(a) * 22;
   $('#dialLine').setAttribute('x2', ex); $('#dialLine').setAttribute('y2', ey);
   $('#dialSun').setAttribute('cx', ex); $('#dialSun').setAttribute('cy', ey);
   $('#dial').setAttribute('aria-valuenow', S.az);
   const names = ['右侧', '右上', '正上', '左上', '左侧', '左下', '正下', '右下'];
-  $('#lightName').textContent = '光从' + names[Math.round(S.az / 45) % 8] + '来';
+  $('#lightName').textContent = '光从' + names[Math.round(S.az / 45) % 8] + '照来';
   const { w, h } = dims(S.base);
   $('#metaR').textContent = `${w} × ${h}`;
-  $('#exportBtn2').textContent = `导出原尺寸 ${w} × ${h} · ${S.fmt.toUpperCase()}`;
+  $('#exportBtn2').textContent = `导出 ${S.fmt.toUpperCase()} · ${w} × ${h}`;
   $('#fmtHint').textContent = S.fmt === 'png'
-    ? '尺寸与原图一致。PNG 无损：水印以外的像素和原图完全相同，但从 JPG 转成 PNG 文件会变大。不保留 EXIF 拍摄信息。'
-    : `尺寸与原图一致。${S.fmt.toUpperCase()} 会把整张图重新压缩一次，质量 95 以上肉眼基本看不出差别；要零损失请选 PNG。不保留 EXIF 拍摄信息。`;
+    ? '尺寸与原图一致。PNG 无损，水印以外的像素与原图完全相同；从 JPG 转成 PNG 文件会变大。不保留 EXIF 信息。'
+    : `尺寸与原图一致。${S.fmt.toUpperCase()} 会把整张图重新压缩一次，质量 95 以上肉眼基本看不出差别；要零损失请选 PNG。不保留 EXIF 信息。`;
 }
 $('#tile').addEventListener('change', (e) => { S.tile = e.target.checked; schedule(); });
 $('#shape').addEventListener('change', (e) => { S.shape = e.target.value; schedule(); });
@@ -778,9 +894,10 @@ $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
   const key = b.dataset.seg, v = b.dataset.v;
   if (key === 'material' && S.material !== v) {
     const metal = v === 'gold' || v === 'silver', wasMetal = S.material === 'gold' || S.material === 'silver';
-    if (metal && !wasMetal) S.gloss = 60; else if (!metal && wasMetal) S.gloss = 25;
+    if (metal && !wasMetal) S.gloss = 60; else if (!metal && wasMetal) S.gloss = 15;
   }
-  S[key] = v; schedule();
+  S[key] = v;
+  if (key === 'fmt') syncUI(); else schedule();
 }));
 $$('[data-rot]').forEach((b) => b.addEventListener('click', () => { S.rot = +b.dataset.rot; onParam('rot'); }));
 $$('#grid9 button').forEach((b) => b.addEventListener('click', () => { applyPreset(+b.dataset.p); S.selected = true; schedule(); }));
@@ -788,12 +905,22 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(fal
 $('#wrap').addEventListener('pointerdown', (e) => { if (e.target === e.currentTarget) select(false); });
 (() => {
   const b = $('#compareBtn');
-  const on = (v) => { if (S.compare === v) return; S.compare = v; b.classList.toggle('on', v); schedule(); };
+  const on = (v) => { if (S.compare === v) return; S.compare = v; b.classList.toggle('on', v); refresh(); };
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); on(true); });
   b.addEventListener('pointerup', () => on(false));
   b.addEventListener('pointercancel', () => on(false));
   b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(true); } });
   b.addEventListener('keyup', () => on(false));
+})();
+(() => {
+  const root = document.documentElement;
+  const paint = () => { const light = root.dataset.theme === 'light'; $('#icoMoon').style.display = light ? '' : 'none'; $('#icoSun').style.display = light ? 'none' : ''; };
+  $('#themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('emboss-theme', root.dataset.theme); } catch (e) {}
+    paint();
+  });
+  paint();
 })();
 
 function applyPreset(p) {
@@ -824,7 +951,7 @@ function applyPreset(p) {
   });
 })();
 
-/* on-canvas move / scale / rotate */
+/* on-canvas select / move / scale / rotate */
 (() => {
   const frame = $('#frame'), badge = $('#badge');
   let drag = null;
@@ -847,7 +974,7 @@ function applyPreset(p) {
         r = e.shiftKey ? Math.round(r / 15) * 15 : Math.round(r);
         S.rot = normDeg(r); showBadge(`角度 ${S.rot}°`);
       } else {
-        S.size = clamp(drag.s0 * Math.hypot(dx, dy) / drag.d0, 3, 100); showBadge(`大小 ${S.size.toFixed(1)}%`);
+        S.size = clamp(drag.s0 * Math.hypot(dx, dy) / drag.d0, P.size.min, 100); showBadge(`大小 ${S.size.toFixed(1)}%`);
       }
       if (S.preset >= 0) applyPreset(S.preset);
       schedule();
@@ -855,7 +982,7 @@ function applyPreset(p) {
     const end = () => { drag = null; badge.hidden = true; };
     hEl.addEventListener('pointerup', end); hEl.addEventListener('pointercancel', end);
   });
-  // Is the pointer on the watermark? (rotated box, with a few px of slack; tiled = everywhere)
+  // Is the pointer on the watermark? (rotated box with a little slack; tiled = everywhere)
   const hit = (p) => {
     if (S.tile) return true;
     const pw = p.r.width, ph = p.r.height, { w, h } = dims(S.wm);
@@ -880,12 +1007,11 @@ function applyPreset(p) {
     if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 3) return;
     drag.moved = true; S.preset = -1;
     S.x = clamp(p.x + drag.ox, 0, 100); S.y = clamp(p.y + drag.oy, 0, 100);
-    showBadge(`X ${S.x.toFixed(1)}%  Y ${S.y.toFixed(1)}%`);
+    showBadge(`X ${S.x.toFixed(1)}%  ·  Y ${S.y.toFixed(1)}%`);
     schedule();
   });
   const end = () => {
     if (drag && drag.kind === 'move') {
-      // tiled mode has no "outside": a plain click on an already-selected grid hides the box
       if (S.tile && !drag.moved && drag.wasSel) select(false);
       drag = null;
     }
@@ -900,7 +1026,7 @@ function applyPreset(p) {
     if (!S.wm) return;
     e.preventDefault(); S.selected = true;
     if (e.altKey) S.rot = normDeg(S.rot + (e.deltaY > 0 ? 1 : -1));
-    else S.size = clamp(S.size * Math.exp(-e.deltaY * 0.0015), 3, 100);
+    else S.size = clamp(S.size * Math.exp(-e.deltaY * 0.0015), P.size.min, 100);
     if (S.preset >= 0) applyPreset(S.preset);
     schedule();
   }, { passive: false });
@@ -913,7 +1039,7 @@ function applyPreset(p) {
   new ResizeObserver(fit).observe($('#wrap'));
 })();
 
-/* ---------------- files ---------------- */
+/* ================= files ================= */
 function loadImage(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
@@ -945,11 +1071,11 @@ function setBase(src, name, fileBase, sample) {
   sizePreview(); if (S.preset >= 0) applyPreset(S.preset); schedule();
 }
 function setWm(src, name, sample) {
-  S.wm = src; setName($('#wmName'), name, sample); $('#wmThumb').src = thumbOf(src);
+  S.wm = src; S.wmId++; setName($('#wmName'), name, sample); $('#wmThumb').src = thumbOf(src);
   const hint = $('#shapeHint');
   const op = sample ? null : isOpaque(src);
   if (op) {
-    S.shape = op; $('#shape').value = op; hint.hidden = false; hint.className = 'hint warn';
+    S.shape = op; $('#shape').value = op; hint.hidden = false;
     hint.textContent = `这张水印没有透明背景，已改为按${op === 'dark' ? '深色' : '浅色'}部分取形。`;
   } else {
     if (!sample && S.shape !== 'alpha') { S.shape = 'alpha'; $('#shape').value = 'alpha'; }
@@ -964,19 +1090,18 @@ async function takeBase(file) {
     const img = await loadImage(file);
     S.fmt = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/webp' ? 'webp' : 'png';
     setBase(img, file.name, file.name.replace(/\.[^.]+$/, ''), false); say('');
-  }
-  catch { say('这张图片无法读取，请换一张 PNG、JPG 或 WebP。'); }
+  } catch { say('这张图片无法读取，请换一张 PNG、JPG 或 WebP。'); }
 }
+let userWm = false;
 async function takeWm(file) {
   if (!file || !file.type.startsWith('image/')) return say('请选择 PNG 图片作为水印。');
-  try { const img = await loadImage(file); setWm(img, file.name, false); say(''); }
+  try { const img = await loadImage(file); userWm = true; setWm(img, file.name, false); say(''); }
   catch { say('水印图片无法读取，请换一张 PNG。'); }
 }
 $('#baseBtn').addEventListener('click', () => $('#baseFile').click());
 $('#wmBtn').addEventListener('click', () => $('#wmFile').click());
 $('#baseDrop').addEventListener('click', () => $('#baseFile').click());
 $('#wmDrop').addEventListener('click', () => $('#wmFile').click());
-$('#baseDrop').style.cursor = $('#wmDrop').style.cursor = 'pointer';
 $('#baseFile').addEventListener('change', (e) => { takeBase(e.target.files[0]); e.target.value = ''; });
 $('#wmFile').addEventListener('change', (e) => { takeWm(e.target.files[0]); e.target.value = ''; });
 function dropZone(el, fn) {
@@ -992,59 +1117,42 @@ document.addEventListener('paste', (e) => {
   if (f) takeBase(f);
 });
 
-/* ---------------- export ---------------- */
+/* ================= export ================= */
 function say(t) { $('#status').textContent = t; }
-const dlP = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve('local');
 async function doExport() {
   const btns = [$('#exportBtn'), $('#exportBtn2')]; btns.forEach((b) => (b.disabled = true));
   say('正在按原尺寸生成…');
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 40));
   try {
     const { w, h } = dims(S.base);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     if (S.fmt === 'jpg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
-    renderTo(ctx, w, h, false);
+    renderTo(ctx, w, h, false, 2);
     const type = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[S.fmt];
     const blob = await new Promise((r) => c.toBlob(r, type, S.q / 100));
     if (!blob) throw new Error('encode');
     const filename = `${S.baseFile}_浮雕水印.${S.fmt}`;
-    const dl = await dlP;
-    if (dl === 'local') {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-      say(`已导出 ${filename}`);
-    } else if (dl) {
-      try { await dl.save({ filename, data: blob }); say(`已导出 ${filename}（${(blob.size / 1048576).toFixed(1)} MB）`); }
-      catch (err) {
-        if (err && err.code === 'declined') say('已取消保存。');
-        else if (err && err.code === 'rate_limited') say('已有一个保存窗口在等待，请先处理它。');
-        else showModal(blob);
-      }
-    } else showModal(blob);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(`已导出 ${filename}（${(blob.size / 1048576).toFixed(1)} MB）`);
   } catch (err) {
     say('导出失败：图片太大，浏览器无法生成这么大的画布。可以先缩小底图再试。');
   } finally { btns.forEach((b) => (b.disabled = false)); }
 }
 $('#exportBtn').addEventListener('click', doExport);
 $('#exportBtn2').addEventListener('click', doExport);
-function showModal(blob) {
-  const img = $('#modalImg'); if (img.src) URL.revokeObjectURL(img.src);
-  img.src = URL.createObjectURL(blob); $('#modal').hidden = false; say('当前环境不能直接下载，已在弹窗中打开结果。');
-}
-$('#modalClose').addEventListener('click', () => { $('#modal').hidden = true; });
 
-/* ---------------- start ---------------- */
+/* ================= start ================= */
 $('#tile').checked = S.tile; $('#shape').value = S.shape;
-let userWm = false;
 setBase(sampleBase(), '示例风景', 'sample', true);
 setWm(sampleMark(), '示例水印', true);
 applyPreset(S.preset);
 renderPreview();
-$('#wmFile').addEventListener('change', () => { userWm = true; }, { capture: true });
-$('#wmDrop').addEventListener('drop', () => { userWm = true; }, { capture: true });
 if (document.fonts && document.fonts.load) {
-  Promise.all([document.fonts.load('900 132px "Noto Serif SC"', '远山'), document.fonts.load('700 40px "Noto Sans SC"', 'SAMPLE STUDIO')])
-    .then(() => { if (!userWm) { setWm(sampleMark(), '示例水印', true); } }).catch(() => {});
+  Promise.all([document.fonts.load('900 132px "Noto Serif SC"', '远山'), document.fonts.load('600 40px "Noto Sans SC"', 'SAMPLE STUDIO')])
+    .then(() => { if (!userWm) setWm(sampleMark(), '示例水印', true); }).catch(() => {});
 }
 })();
 </script>
