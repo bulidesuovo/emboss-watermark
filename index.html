@@ -69,8 +69,7 @@ h1 {
   background-color: var(--stage);
   background-image: radial-gradient(rgba(255,255,255,.045) 1px, transparent 1px); background-size: 18px 18px; }
 .canvas-wrap { position: relative; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 28px; }
-.frame { position: relative; line-height: 0; touch-action: none; cursor: grab; outline: none; }
-.frame.dragging { cursor: grabbing; }
+.frame { position: relative; line-height: 0; touch-action: none; outline: none; }
 #view { display: block; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 18px 50px rgba(0,0,0,.55); }
 .box { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 50% 50%; border: 1px solid rgba(216,179,106,.95); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
 .box .h { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; pointer-events: auto; touch-action: none; }
@@ -212,10 +211,9 @@ select { font: inherit; color: var(--ink); background: var(--surface); border: 1
         </div>
       </div>
       <div class="stage-foot">
-        <span class="grow">拖动移动 · 拖四角缩放 · 拖顶部圆点旋转 · 滚轮缩放 · 方向键微调 · 可直接把图片拖进来</span>
+        <span class="grow">点水印选中后拖动 · 拖四角缩放 · 拖顶部圆点旋转 · 点空白处取消选中 · 双击任意位置把水印移过去</span>
         <span class="mono" id="metaR"></span>
         <button class="btn ghost" type="button" id="compareBtn">按住看原图</button>
-        <button class="btn ghost on" type="button" id="boxBtn" aria-pressed="true">定位框</button>
       </div>
     </div>
 
@@ -368,7 +366,7 @@ const P = {
 };
 const S = {
   base: null, baseFile: 'sample', wm: null,
-  x: 79, y: 84, size: 30, rot: 0, margin: 4, preset: 8, tile: false, gap: 80, showBox: true,
+  x: 79, y: 84, size: 30, rot: 0, margin: 4, preset: 8, tile: false, gap: 80, selected: false,
   mode: 'raise', material: 'blind', fill: 85,
   profile: 'smooth', bevel: 4, depth: 120, soft: 30,
   az: 135, alt: 35, hi: 75, sh: 70, gloss: 25, drop: 40, opacity: 100,
@@ -710,7 +708,7 @@ function renderPreview() {
 }
 function updateBox() {
   const box = $('#box');
-  box.hidden = !(S.wm && S.showBox && !S.compare);
+  box.hidden = !(S.wm && S.selected && !S.compare);
   if (box.hidden) return;
   const fw = view.clientWidth, fh = view.clientHeight;
   const { w, h } = dims(S.wm);
@@ -732,7 +730,9 @@ for (let i = 0; i < 8; i++) {
   l.setAttribute('x2', 32 + Math.cos(a) * 29); l.setAttribute('y2', 32 - Math.sin(a) * 29); ticks.append(l);
 }
 const fmtNum = (k, v) => { const st = P[k].step; return st < 1 ? (+v).toFixed(st < 0.5 ? 1 : 1).replace(/\.0$/, '') : String(Math.round(v)); };
+function select(v) { if (S.selected !== v) { S.selected = v; updateBox(); } }
 function onParam(k) {
+  if (['x', 'y', 'size', 'rot', 'margin'].includes(k)) S.selected = true;
   if (k === 'x' || k === 'y') S.preset = -1;
   if (k === 'margin' || ((k === 'size' || k === 'rot') && S.preset >= 0)) applyPreset(S.preset);
   schedule();
@@ -783,10 +783,9 @@ $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
   S[key] = v; schedule();
 }));
 $$('[data-rot]').forEach((b) => b.addEventListener('click', () => { S.rot = +b.dataset.rot; onParam('rot'); }));
-$$('#grid9 button').forEach((b) => b.addEventListener('click', () => { applyPreset(+b.dataset.p); schedule(); }));
-$('#boxBtn').addEventListener('click', () => {
-  S.showBox = !S.showBox; $('#boxBtn').classList.toggle('on', S.showBox); $('#boxBtn').setAttribute('aria-pressed', String(S.showBox)); updateBox();
-});
+$$('#grid9 button').forEach((b) => b.addEventListener('click', () => { applyPreset(+b.dataset.p); S.selected = true; schedule(); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(false); });
+$('#wrap').addEventListener('pointerdown', (e) => { if (e.target === e.currentTarget) select(false); });
 (() => {
   const b = $('#compareBtn');
   const on = (v) => { if (S.compare === v) return; S.compare = v; b.classList.toggle('on', v); schedule(); };
@@ -856,30 +855,50 @@ function applyPreset(p) {
     const end = () => { drag = null; badge.hidden = true; };
     hEl.addEventListener('pointerup', end); hEl.addEventListener('pointercancel', end);
   });
-  frame.addEventListener('pointerdown', (e) => {
-    if (!S.wm || e.target.classList.contains('h')) return;
-    frame.setPointerCapture(e.pointerId);
-    const p = rel(e), pw = p.r.width, ph = p.r.height;
-    const { w, h } = dims(S.wm);
+  // Is the pointer on the watermark? (rotated box, with a few px of slack; tiled = everywhere)
+  const hit = (p) => {
+    if (S.tile) return true;
+    const pw = p.r.width, ph = p.r.height, { w, h } = dims(S.wm);
     const bw = S.size / 100 * pw, bh = bw * h / w;
     const a = -S.rot * Math.PI / 180, dx = (p.x - S.x) / 100 * pw, dy = (p.y - S.y) / 100 * ph;
     const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
-    if (!(Math.abs(lx) <= bw / 2 && Math.abs(ly) <= bh / 2)) { S.x = p.x; S.y = p.y; }
-    drag = { kind: 'move', ox: S.x - p.x, oy: S.y - p.y };
-    S.preset = -1; frame.classList.add('dragging'); schedule();
+    return Math.abs(lx) <= bw / 2 + 6 && Math.abs(ly) <= bh / 2 + 6;
+  };
+  frame.addEventListener('pointerdown', (e) => {
+    if (!S.wm || e.target.classList.contains('h')) return;
+    const p = rel(e);
+    if (!hit(p)) { select(false); return; }
+    frame.setPointerCapture(e.pointerId);
+    drag = { kind: 'move', ox: S.x - p.x, oy: S.y - p.y, moved: false, wasSel: S.selected, cx: e.clientX, cy: e.clientY };
+    frame.style.cursor = 'grabbing';
+    select(true);
   });
   frame.addEventListener('pointermove', (e) => {
-    if (!drag || drag.kind !== 'move') return;
     const p = rel(e);
+    if (!drag) { if (S.wm && e.pointerType === 'mouse') frame.style.cursor = hit(p) ? 'grab' : 'default'; return; }
+    if (drag.kind !== 'move') return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 3) return;
+    drag.moved = true; S.preset = -1;
     S.x = clamp(p.x + drag.ox, 0, 100); S.y = clamp(p.y + drag.oy, 0, 100);
     showBadge(`X ${S.x.toFixed(1)}%  Y ${S.y.toFixed(1)}%`);
     schedule();
   });
-  const end = () => { if (drag && drag.kind === 'move') drag = null; frame.classList.remove('dragging'); badge.hidden = true; };
+  const end = () => {
+    if (drag && drag.kind === 'move') {
+      // tiled mode has no "outside": a plain click on an already-selected grid hides the box
+      if (S.tile && !drag.moved && drag.wasSel) select(false);
+      drag = null;
+    }
+    frame.style.cursor = 'grab'; badge.hidden = true;
+  };
   frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
+  frame.addEventListener('dblclick', (e) => {
+    if (!S.wm || e.target.classList.contains('h')) return;
+    const p = rel(e); S.x = p.x; S.y = p.y; S.preset = -1; select(true); schedule();
+  });
   frame.addEventListener('wheel', (e) => {
     if (!S.wm) return;
-    e.preventDefault();
+    e.preventDefault(); S.selected = true;
     if (e.altKey) S.rot = normDeg(S.rot + (e.deltaY > 0 ? 1 : -1));
     else S.size = clamp(S.size * Math.exp(-e.deltaY * 0.0015), 3, 100);
     if (S.preset >= 0) applyPreset(S.preset);
@@ -888,8 +907,8 @@ function applyPreset(p) {
   frame.addEventListener('keydown', (e) => {
     const st = e.shiftKey ? 2 : 0.2;
     const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
-    if (mv) { e.preventDefault(); S.x = clamp(S.x + mv[0], 0, 100); S.y = clamp(S.y + mv[1], 0, 100); S.preset = -1; schedule(); }
-    else if (e.key === '[' || e.key === ']') { S.rot = normDeg(S.rot + (e.key === ']' ? 1 : -1) * (e.shiftKey ? 15 : 1)); schedule(); }
+    if (mv) { e.preventDefault(); S.x = clamp(S.x + mv[0], 0, 100); S.y = clamp(S.y + mv[1], 0, 100); S.preset = -1; S.selected = true; schedule(); }
+    else if (e.key === '[' || e.key === ']') { S.rot = normDeg(S.rot + (e.key === ']' ? 1 : -1) * (e.shiftKey ? 15 : 1)); S.selected = true; schedule(); }
   });
   new ResizeObserver(fit).observe($('#wrap'));
 })();
