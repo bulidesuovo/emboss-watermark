@@ -451,6 +451,15 @@ select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 7
       <section class="pane" data-pane="pos">
         <div class="gh">位置与大小</div>
         <div class="group">
+          <div class="cell"><label for="autoPos">智能避让主体</label><input type="checkbox" class="switch" id="autoPos"></div>
+          <div id="guardWrap"><div class="cell"><div class="seg" role="group" aria-label="防裁切强度">
+            <button type="button" data-seg="guard" data-v="subtle">隐蔽</button>
+            <button type="button" data-seg="guard" data-v="balanced">均衡</button>
+            <button type="button" data-seg="guard" data-v="strong">加强 · 多处</button>
+          </div></div></div>
+        </div>
+        <p class="note" id="autoNote"></p>
+        <div class="group" style="margin-top:12px">
           <div class="posrow">
             <div class="grid9" id="grid9" role="group" aria-label="快速定位">
               <button type="button" data-p="0" aria-label="左上"></button><button type="button" data-p="1" aria-label="上中"></button><button type="button" data-p="2" aria-label="右上"></button>
@@ -589,11 +598,12 @@ const DEFAULTS = {
   mode: 'raise', material: 'blind', fill: 85,
   profile: 'round', bevel: 4, depth: 110, soft: 35,
   az: 135, alt: 35, hi: 60, sh: 60, gloss: 15, drop: 35, opacity: 100,
-  shape: 'alpha', q: 95, src: 'image',
+  shape: 'alpha', q: 95, src: 'image', guard: 'balanced',
 };
-const HIST_KEYS = [...Object.keys(P), 'preset', 'tile', 'mode', 'material', 'profile', 'shape'];
+const HIST_KEYS = [...Object.keys(P), 'preset', 'tile', 'mode', 'material', 'profile', 'shape', 'guard'];
+const AUTO = 9;   // preset id for smart placement
 const SAVE_KEYS = [...HIST_KEYS, 'src'];
-const S = Object.assign({ base: null, baseFile: 'sample', wm: null, wmId: 0, selected: false, fmt: 'png', compare: false }, DEFAULTS);
+const S = Object.assign({ base: null, baseFile: 'sample', wm: null, wmId: 0, selected: false, fmt: 'png', compare: false, extra: [] }, DEFAULTS);
 const T = { text: '@你的名字', font: 'dancing', color: '#ffffff' };
 const Q = [];       // batch queue: { img, name, fileBase, fmt, sample, thumb }
 let qi = 0;
@@ -643,6 +653,7 @@ function travel(d) {
   commit();
   const j = hi_ + d; if (j < 0 || j >= hist.length) return;
   hi_ = j; Object.assign(S, JSON.parse(hist[hi_]));
+  if (S.preset === AUTO) { applyPreset(AUTO); hist[hi_] = snap(); }   // placement is derived; keep redo intact
   $('#tile').checked = S.tile; $('#shape').value = S.shape;
   syncHistBtns(); saveSoon(); schedule();
 }
@@ -832,7 +843,7 @@ function layout(W, H) {
   return { wmW, wmH, rot, cx: S.x / 100 * W, cy: S.y / 100 * H, bw: c * wmW + s * wmH, bh: s * wmW + c * wmH };
 }
 function positions(W, H, L) {
-  if (!S.tile) return [[L.cx, L.cy]];
+  if (!S.tile) return [[L.cx, L.cy], ...(S.preset === AUTO ? S.extra.map(([x, y]) => [x / 100 * W, y / 100 * H]) : [])];
   const gapPx = S.gap / 100 * Math.min(L.wmW, L.wmH) + 2;
   const sx = L.bw + gapPx, sy = L.bh + gapPx, ext = Math.max(L.bw, L.bh) + sx;
   const pts = [];
@@ -1001,25 +1012,36 @@ function wmJob(W, H, ss) {
   if (!S.wm) return null;
   const L = layout(W, H), k = params(L), pts = positions(W, H, L);
   L.src = wmSource(L.wmW * ss);
-  let x0 = 0, y0 = 0, x1 = W, y1 = H;
+  let regs = [[0, 0, W, H]];
   if (!S.tile) {
     const p = k.pad;
-    x0 = Math.max(0, Math.floor(L.cx - L.bw / 2 - p)); x1 = Math.min(W, Math.ceil(L.cx + L.bw / 2 + p));
-    y0 = Math.max(0, Math.floor(L.cy - L.bh / 2 - p)); y1 = Math.min(H, Math.ceil(L.cy + L.bh / 2 + p));
+    regs = pts.map(([cx, cy]) => [Math.max(0, Math.floor(cx - L.bw / 2 - p)), Math.max(0, Math.floor(cy - L.bh / 2 - p)), Math.min(W, Math.ceil(cx + L.bw / 2 + p)), Math.min(H, Math.ceil(cy + L.bh / 2 + p))]);
+    for (let merged = true; merged;) {   // overlapping regions are shaded together, or the overlap would be shaded twice
+      merged = false;
+      for (let i = 0; i < regs.length && !merged; i++) for (let j = i + 1; j < regs.length; j++) {
+        const a = regs[i], b = regs[j];
+        if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) {
+          regs[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; regs.splice(j, 1); merged = true; break;
+        }
+      }
+    }
   }
-  if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+  regs = regs.filter((r) => r[2] - r[0] >= 2 && r[3] - r[1] >= 2);
+  if (!regs.length) return null;
   const colW = Math.max(64, Math.floor(8192 / ss));   // keeps the supersampled mask canvas narrow
-  const cols = Math.min(x1 - x0, colW);
+  const cols = Math.min(Math.max(...regs.map((r) => r[2] - r[0])), colW);
   // bands sit on a fixed grid of 16-row multiples, so strip-by-strip export cuts exactly where a full render would
   const rows = Math.max(32, Math.floor(budget() / (cols * ss * ss) / 16) * 16);
-  return { L, k, pts, x0, y0, x1, y1, cols, rows, ss };
+  return { L, k, pts, regs, cols, rows, ss };
 }
 // Shade image rows [ya, yb) into ctx, whose row 0 is image row oy.
 function runJob(ctx, W, H, J, ya = 0, yb = H, oy = 0) {
-  for (let ys = Math.floor(J.y0 / J.rows) * J.rows; ys < J.y1; ys += J.rows) {
-    const a = Math.max(ys, J.y0, ya), b = Math.min(ys + J.rows, J.y1, yb);
-    if (a >= b) continue;
-    for (let xs = J.x0; xs < J.x1; xs += J.cols) processRegion(ctx, W, H, J.L, J.pts, J.k, xs, a, Math.min(J.x1, xs + J.cols), b, J.ss, oy);
+  for (const [x0, y0, x1, y1] of J.regs) {
+    for (let ys = Math.floor(y0 / J.rows) * J.rows; ys < y1; ys += J.rows) {
+      const a = Math.max(ys, y0, ya), b = Math.min(ys + J.rows, y1, yb);
+      if (a >= b) continue;
+      for (let xs = x0; xs < x1; xs += J.cols) processRegion(ctx, W, H, J.L, J.pts, J.k, xs, a, Math.min(x1, xs + J.cols), b, J.ss, oy);
+    }
   }
 }
 function renderTo(ctx, W, H, plain, ss) {
@@ -1065,7 +1087,7 @@ function renderPreview() {
   if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
   let ss = 1;
   if (!fast && S.wm) {
-    const L = layout(W, H), area = S.tile ? W * H : (L.bw + 40) * (L.bh + 40);
+    const L = layout(W, H), area = S.tile ? W * H : (L.bw + 40) * (L.bh + 40) * (1 + (S.preset === AUTO ? S.extra.length : 0));
     ss = area * 4 <= (coarse() ? 4e6 : 9e6) ? 2 : 1;
   }
   renderTo(vctx, W, H, S.compare, ss);
@@ -1157,6 +1179,13 @@ function syncUI() {
   $('#txtWmRows').hidden = S.src !== 'text';
   $$('[data-seg]').forEach((b) => b.setAttribute('aria-pressed', String(S[b.dataset.seg] === b.dataset.v)));
   $$('#grid9 button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === S.preset)));
+  const auto = S.preset === AUTO;
+  $('#autoPos').checked = auto; $('#guardWrap').hidden = !auto;
+  $('#autoNote').textContent = S.tile ? '平铺满图时不使用智能位置。'
+    : !auto ? '自动识别画面主体，把水印放在不压住主体、又不容易被裁掉的地方。批量处理时每张图单独计算。'
+    : (segState === 'loading' ? '正在加载主体识别模型（约 8 MB，只在第一次使用时下载）… ' : segState === 'failed' ? '主体识别模型加载失败，暂用简易识别，插画上可能不准。' : '') + ({ subtle: '隐蔽：优先放进纹理多、不显眼的背景里，离主体可以远一些，但也更容易被裁掉。',
+         balanced: '均衡：放在紧挨主体的空白处，想裁掉水印就得连主体一起裁。',
+         strong: `加强：在主体不同方向各放一个（这张图放了 ${1 + S.extra.length} 个），只裁掉一边去不干净。` })[S.guard] + '拖动水印会切换回手动。';
   const a = S.az * Math.PI / 180, ex = 35 + Math.cos(a) * 22, ey = 35 - Math.sin(a) * 22;
   $('#dialLine').setAttribute('x2', ex); $('#dialLine').setAttribute('y2', ey);
   $('#dialSun').setAttribute('cx', ex); $('#dialSun').setAttribute('cy', ey);
@@ -1179,6 +1208,10 @@ function syncUI() {
     (S.fmt === 'png' ? 'PNG 无损，水印以外的像素与原图完全相同；从 JPG 转成 PNG 文件会变大。' : `${S.fmt.toUpperCase()} 会把整张图重新压缩一次，质量 95 以上肉眼基本看不出差别；要零损失请选 PNG。`) + '不保留 EXIF 信息。';
 }
 $('#tile').addEventListener('change', (e) => { S.tile = e.target.checked; schedule(); commit(); });
+$('#autoPos').addEventListener('change', (e) => {
+  if (e.target.checked) { applyPreset(AUTO); S.selected = false; } else S.preset = -1;
+  updateBox(); schedule(); commit();
+});
 $('#shape').addEventListener('change', (e) => { S.shape = e.target.value; schedule(); commit(); });
 $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
   const key = b.dataset.seg, v = b.dataset.v;
@@ -1190,6 +1223,7 @@ $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
   S[key] = v;
   if (key === 'fmt') { syncUI(); return; }
   if (key === 'src') { if (v === 'text') rebuildText(); else applyImgWm(); saveSoon(); syncUI(); return; }
+  if (key === 'guard' && S.preset === AUTO) applyPreset(AUTO);
   schedule(); commit();
 }));
 $$('[data-rot]').forEach((b) => b.addEventListener('click', () => { S.rot = +b.dataset.rot; onParam('rot'); commit(); }));
@@ -1245,9 +1279,225 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $('#inspector').scrollTop = 0;
 }));
 
+/* Subject mask from U²-Net small (u2netp, Apache-2.0), run in the browser with onnxruntime-web.
+   Loaded only when smart placement is first used; the photo never leaves the device. */
+let segP = null, segState = 'idle';   // idle | loading | ready | failed
+function segModel() {
+  if (!segP) {
+    segState = 'loading'; syncUI();
+    segP = (async () => {
+      if (!window.ort) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/onnxruntime-web/ort.wasm.min.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+      ort.env.wasm.wasmPaths = new URL('vendor/onnxruntime-web/', location.href).href;
+      ort.env.wasm.numThreads = 1;   // GitHub Pages is not cross-origin isolated, so no worker threads
+      const sess = await ort.InferenceSession.create(new URL('models/u2netp.onnx', location.href).href, { executionProviders: ['wasm'] });
+      segState = 'ready'; syncUI();
+      return sess;
+    })().catch((e) => { segState = 'failed'; syncUI(); throw e; });
+  }
+  return segP;
+}
+const segCache = new WeakMap();
+const SEG_N = 320;
+function segment(img) {
+  if (segCache.has(img)) return segCache.get(img);
+  const job = (async () => {
+    const sess = await segModel();
+    const c = document.createElement('canvas'); c.width = c.height = SEG_N;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, SEG_N, SEG_N); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, SEG_N, SEG_N);
+    const px = g.getImageData(0, 0, SEG_N, SEG_N).data, n = SEG_N * SEG_N;
+    let mx = 1; for (let i = 0; i < px.length; i++) if ((i & 3) !== 3 && px[i] > mx) mx = px[i];
+    const x = new Float32Array(3 * n), mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225];
+    for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) x[ch * n + i] = (px[i * 4 + ch] / mx - mean[ch]) / std[ch];
+    const out = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, SEG_N, SEG_N]) });
+    const d = out[sess.outputNames[0]].data;
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < n; i++) { if (d[i] < lo) lo = d[i]; if (d[i] > hi) hi = d[i]; }
+    const m = new Float32Array(n), k = hi > lo ? 1 / (hi - lo) : 0;
+    for (let i = 0; i < n; i++) m[i] = (d[i] - lo) * k;
+    anaCache.delete(img);   // re-analyse with the mask
+    return m;
+  })();
+  job.catch(() => segCache.delete(img));
+  segCache.set(img, job);
+  return job;
+}
+const segReady = new WeakMap();   // img → mask, once its promise has settled
+async function ensureSeg(img) {
+  try { const m = await segment(img); segReady.set(img, m); return m; } catch (e) { return null; }
+}
+// Smart placement for the image on screen: place now with what we have, refine when the mask arrives.
+function autoSoon() {
+  const img = S.base;
+  if (S.preset !== AUTO || segReady.has(img) || segState === 'failed') return;
+  ensureSeg(img).then((m) => { if (m && S.base === img && S.preset === AUTO) { applyPreset(AUTO); schedule(); } });
+}
+/* ================= smart placement =================
+   A rough subject map without any model download: colour distinctness against the whole picture and against
+   its surroundings (frequency-tuned saliency), plus in-focus detail, with a mild centre prior. Computed once per
+   image on a ≤ 200 px copy; the placement search then scores every candidate spot with integral images.     */
+const anaCache = new WeakMap();
+function analyze(img) {
+  let A = anaCache.get(img); if (A) return A;
+  const { w, h } = dims(img), sc = Math.min(1, 200 / Math.max(w, h));
+  const aw = Math.max(16, Math.round(w * sc)), ah = Math.max(16, Math.round(h * sc)), n = aw * ah;
+  const c = document.createElement('canvas'); c.width = aw; c.height = ah;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, aw, ah); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, aw, ah);
+  const px = g.getImageData(0, 0, aw, ah).data;
+  const LUT = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  const f = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const Lc = new Float32Array(n), Ac = new Float32Array(n), Bc = new Float32Array(n);
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const r = LUT[px[p]], gg = LUT[px[p + 1]], b = LUT[px[p + 2]];
+    const fx = f((0.4124 * r + 0.3576 * gg + 0.1805 * b) / 0.95047), fy = f(0.2126 * r + 0.7152 * gg + 0.0722 * b), fz = f((0.0193 * r + 0.1192 * gg + 0.9505 * b) / 1.08883);
+    Lc[i] = 116 * fy - 16; Ac[i] = 500 * (fx - fy); Bc[i] = 200 * (fy - fz);
+  }
+  const tmp = new Float32Array(n);
+  const soft = (src, r, passes) => { const o = Float32Array.from(src); blur(o, tmp, aw, ah, r, passes); return o; };
+  const L1 = soft(Lc, 1, 2), A1 = soft(Ac, 1, 2), B1 = soft(Bc, 1, 2);
+  const R = Math.max(4, Math.round(Math.max(aw, ah) / 10));
+  const L2 = soft(L1, R, 3), A2 = soft(A1, R, 3), B2 = soft(B1, R, 3);
+  let mL = 0, mA = 0, mB = 0;
+  for (let i = 0; i < n; i++) { mL += L1[i]; mA += A1[i]; mB += B1[i]; }
+  mL /= n; mA /= n; mB /= n;
+  const glob = new Float32Array(n), loc = new Float32Array(n), det = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    glob[i] = Math.hypot((L1[i] - mL) * 0.6, A1[i] - mA, B1[i] - mB);
+    loc[i] = Math.hypot((L1[i] - L2[i]) * 0.8, A1[i] - A2[i], B1[i] - B2[i]);
+  }
+  for (let y = 1; y < ah - 1; y++) for (let x = 1; x < aw - 1; x++) {
+    const i = y * aw + x;
+    const gx = L1[i - aw + 1] + 2 * L1[i + 1] + L1[i + aw + 1] - L1[i - aw - 1] - 2 * L1[i - 1] - L1[i + aw - 1];
+    const gy = L1[i + aw - 1] + 2 * L1[i + aw] + L1[i + aw + 1] - L1[i - aw - 1] - 2 * L1[i - aw] - L1[i - aw + 1];
+    det[i] = Math.hypot(gx, gy);
+  }
+  blur(det, tmp, aw, ah, 2, 2);
+  const norm = (a, q) => { const sorted = Float32Array.from(a).sort(), v = sorted[Math.floor((n - 1) * q)] || 1; for (let i = 0; i < n; i++) a[i] = Math.min(1, a[i] / v); };
+  norm(glob, 0.98); norm(loc, 0.98); norm(det, 0.98);
+  const sal = new Float32Array(n);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const i = y * aw + x, dx = (x / aw - 0.5) / 0.38, dy = (y / ah - 0.5) / 0.38;
+    sal[i] = (0.3 * glob[i] + 0.35 * loc[i] + 0.35 * det[i]) * (0.6 + 0.4 * Math.exp(-(dx * dx + dy * dy) / 2));
+  }
+  blur(sal, tmp, aw, ah, 2, 2);
+  norm(sal, 0.995);
+  const seg = segReady.get(img);
+  if (seg) {   // the model's subject mask dominates; the hand-made map only breaks ties inside and outside it
+    for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+      const i = y * aw + x, m = seg[Math.min(SEG_N - 1, (y * SEG_N / ah) | 0) * SEG_N + Math.min(SEG_N - 1, (x * SEG_N / aw) | 0)];
+      sal[i] = 0.85 * m + 0.15 * sal[i];
+    }
+    blur(sal, tmp, aw, ah, 1, 1);
+  }
+  // subject = above the Otsu threshold; its box spans the middle 90 % of that saliency mass
+  const hist = new Float64Array(64);
+  for (let i = 0; i < n; i++) hist[Math.min(63, sal[i] * 64 | 0)]++;
+  let sum = 0; for (let t = 0; t < 64; t++) sum += t * hist[t];
+  let wB = 0, sB = 0, best = 0, thr = 0.5;
+  for (let t = 0; t < 64; t++) {
+    wB += hist[t]; if (!wB || wB === n) continue; sB += t * hist[t];
+    const mb = sB / wB, mf = (sum - sB) / (n - wB), v = wB * (n - wB) * (mb - mf) * (mb - mf);
+    if (v > best) { best = v; thr = (t + 1) / 64; }
+  }
+  thr = seg ? 0.45 : Math.max(thr, 0.3);
+  // skin tones (photos and anime alike) mark faces and hands, which the subject model sometimes misses
+  const skin = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const l = Lc[i], A_ = Ac[i], B_ = Bc[i];
+    skin[i] = l > 50 && l < 97 && A_ > 3 && A_ < 26 && B_ > 4 && B_ < 32 && B_ > A_ * 0.45 && B_ < A_ * 2.6 + 6 ? 1 : 0;
+  }
+  blur(skin, tmp, aw, ah, 2, 2);
+  const mask = new Float32Array(n), colM = new Float64Array(aw), rowM = new Float64Array(ah);
+  let tot = 0;
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const i = y * aw + x;
+    if (sal[i] > thr) { mask[i] = 1; colM[x] += sal[i]; rowM[y] += sal[i]; tot += sal[i]; }
+    else if (skin[i] > 0.6) mask[i] = 1;   // avoided, but not counted towards the subject's extent
+  }
+  const span = (m, len) => {
+    let acc = 0, a = 0, b = len;
+    for (let i = 0; i < len; i++) { acc += m[i]; if (acc >= tot * 0.05) { a = i; break; } }
+    acc = 0; for (let i = len - 1; i >= 0; i--) { acc += m[i]; if (acc >= tot * 0.05) { b = i + 1; break; } }
+    return [a, Math.max(a + 1, b)];
+  };
+  const [sx0, sx1] = tot ? span(colM, aw) : [aw * 0.3, aw * 0.7], [sy0, sy1] = tot ? span(rowM, ah) : [ah * 0.3, ah * 0.7];
+  const integ = (a) => {
+    const I = new Float64Array((aw + 1) * (ah + 1));
+    for (let y = 0; y < ah; y++) { let rs = 0; for (let x = 0; x < aw; x++) { rs += a[y * aw + x]; I[(y + 1) * (aw + 1) + x + 1] = I[y * (aw + 1) + x + 1] + rs; } }
+    return I;
+  };
+  // a soft halo around the subject: a watermark brushing against a face is as distracting as one on it
+  const halo = Float32Array.from(mask);
+  blur(halo, tmp, aw, ah, Math.max(2, Math.round(0.02 * Math.max(aw, ah))), 2);
+  for (let i = 0; i < n; i++) halo[i] = Math.max(mask[i], Math.min(1, halo[i] * 1.6));
+  A = { aw, ah, sal, mask, subj: [sx0, sy0, sx1, sy1], Is: integ(sal), Im: integ(halo), Id: integ(det) };
+  anaCache.set(img, A);
+  return A;
+}
+// Where a watermark is hard to crop away without cutting into the subject, yet does not sit on it.
+function autoPlace() {
+  const img = S.base, A = analyze(img), { w: W, h: H } = dims(img), L = layout(W, H);
+  const { aw, ah } = A, sx = aw / W, sy = ah / H;
+  const hw = L.bw * sx / 2, hh = L.bh * sy / 2;
+  const m = S.margin / 100 * Math.min(W, H) * sx;
+  const [s0, t0, s1, t1] = A.subj, sw = s1 - s0, sh = t1 - t0;
+  const box = (I, x0, y0, x1, y1) => {
+    x0 = clamp(Math.round(x0), 0, aw); x1 = clamp(Math.round(x1), 0, aw); y0 = clamp(Math.round(y0), 0, ah); y1 = clamp(Math.round(y1), 0, ah);
+    const r = aw + 1; return (I[y1 * r + x1] - I[y0 * r + x1] - I[y1 * r + x0] + I[y0 * r + x0]) / Math.max(1, (x1 - x0) * (y1 - y0));
+  };
+  // crop resistance per side: cutting the watermark off must also cut the subject (≥ 0.5), or at least throw away
+  // most of the free space between the edge and the subject (< 0.5)
+  const side = (loss, dim, cut, free) => loss > 0 ? Math.min(1, 0.5 + 0.5 * loss / (0.25 * dim)) : 0.5 * Math.min(1, cut / Math.max(1, free));
+  const guard = S.guard;
+  const wCrop = guard === 'subtle' ? 0.35 : 1.2, wTex = guard === 'subtle' ? 0.35 : 0.2;
+  const score = (cx, cy) => {
+    const x0 = cx - hw, x1 = cx + hw, y0 = cy - hh, y1 = cy + hh;
+    const prot = Math.min(side(x1 - s0, sw, x1, s0), side(s1 - x0, sw, aw - x0, aw - s1), side(y1 - t0, sh, y1, t0), side(t1 - y0, sh, ah - y0, ah - t1));
+    // covering the subject costs far more than any crop risk: overlap is a last resort
+    return 3 * box(A.Is, x0, y0, x1, y1) + 10 * box(A.Im, x0, y0, x1, y1) + wCrop * (1 - prot) - wTex * box(A.Id, x0, y0, x1, y1);
+  };
+  const xa = m + hw, xb = aw - m - hw, ya = m + hh, yb = ah - m - hh;
+  const xs = xa <= xb ? [xa, xb] : [aw / 2, aw / 2], ys = ya <= yb ? [ya, yb] : [ah / 2, ah / 2];
+  const pick = (extraCost) => {
+    let best = null;
+    for (let cy = ys[0]; cy <= ys[1] + 1e-6; cy += 1) for (let cx = xs[0]; cx <= xs[1] + 1e-6; cx += 1) {
+      const e = extraCost(cx, cy); if (e === Infinity) continue;
+      const v = score(cx, cy) + e;
+      if (!best || v < best.v) best = { cx, cy, v };
+    }
+    return best;
+  };
+  const main = pick(() => 0);
+  S.x = main.cx / aw * 100; S.y = main.cy / ah * 100;
+  S.extra = [];
+  if (guard === 'strong') {
+    // two more copies, each in another direction from the subject, so trimming one edge never removes them all
+    const chosen = [main], gapX = hw * 2 + 0.06 * aw, gapY = hh * 2 + 0.06 * ah;
+    const ox = (s0 + s1) / 2, oy = (t0 + t1) / 2, ang = (cx, cy) => Math.atan2(cy - oy, cx - ox);
+    const apart = (a, b) => { const d = Math.abs(a - b) % (2 * Math.PI); return Math.min(d, 2 * Math.PI - d); };
+    for (let k = 0; k < 2; k++) {
+      let next = null;
+      for (const minAng of [1.6, 1.0]) {   // first insist on a clearly different side, then settle for less
+        next = pick((cx, cy) => {
+          const a = ang(cx, cy);
+          for (const c of chosen) {
+            if (Math.abs(cx - c.cx) < gapX && Math.abs(cy - c.cy) < gapY) return Infinity;
+            if (apart(a, ang(c.cx, c.cy)) < minAng) return Infinity;
+          }
+          return 0;
+        });
+        if (next && next.v <= main.v + 1.5) break;
+        next = null;
+      }
+      if (!next) break;   // the only spots left would sit on the subject
+      chosen.push(next); S.extra.push([next.cx / aw * 100, next.cy / ah * 100]);
+    }
+  }
+}
 function applyPreset(p) {
   if (p < 0 || !S.wm) return;
   S.preset = p;
+  if (p === AUTO) { autoPlace(); autoSoon(); return; }
   const { w: W, h: H } = dims(S.base), L = layout(W, H);
   const m = S.margin / 100 * Math.min(W, H);
   const c = p % 3, r = Math.floor(p / 3);
@@ -1760,7 +2010,8 @@ async function renderStreamed(it, fmt, q, onProgress) {
 }
 const canStream = (fmt) => fmt === 'jpg' || (fmt === 'png' && STREAM_PNG);
 async function renderItem(it, used, onProgress = () => {}) {
-  const keep = { base: S.base, x: S.x, y: S.y };
+  if (S.preset === AUTO && segState !== 'failed') await ensureSeg(it.img);
+  const keep = { base: S.base, x: S.x, y: S.y, extra: S.extra };
   S.base = it.img; if (S.preset >= 0) applyPreset(S.preset);
   try {
     const { w, h } = dims(it.img);
