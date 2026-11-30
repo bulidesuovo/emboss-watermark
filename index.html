@@ -1209,7 +1209,7 @@ function syncUI() {
 }
 $('#tile').addEventListener('change', (e) => { S.tile = e.target.checked; schedule(); commit(); });
 $('#autoPos').addEventListener('change', (e) => {
-  if (e.target.checked) { applyPreset(AUTO); S.selected = false; } else S.preset = -1;
+  if (e.target.checked) { if (segState === 'failed') segState = 'idle'; applyPreset(AUTO); S.selected = false; } else S.preset = -1;
   updateBox(); schedule(); commit();
 });
 $('#shape').addEventListener('change', (e) => { S.shape = e.target.value; schedule(); commit(); });
@@ -1292,7 +1292,7 @@ function segModel() {
       const sess = await ort.InferenceSession.create(new URL('models/u2netp.onnx', location.href).href, { executionProviders: ['wasm'] });
       segState = 'ready'; syncUI();
       return sess;
-    })().catch((e) => { segState = 'failed'; syncUI(); throw e; });
+    })().catch((e) => { segState = 'failed'; segP = null; syncUI(); throw e; });   // toggling the switch again retries
   }
   return segP;
 }
@@ -2010,7 +2010,10 @@ async function renderStreamed(it, fmt, q, onProgress) {
 }
 const canStream = (fmt) => fmt === 'jpg' || (fmt === 'png' && STREAM_PNG);
 async function renderItem(it, used, onProgress = () => {}) {
-  if (S.preset === AUTO && segState !== 'failed') await ensureSeg(it.img);
+  if (S.preset === AUTO && segState !== 'failed') {
+    if (segState !== 'ready') say('正在加载主体识别模型（约 8 MB，只在第一次使用时下载）…');
+    await ensureSeg(it.img);
+  }
   const keep = { base: S.base, x: S.x, y: S.y, extra: S.extra };
   S.base = it.img; if (S.preset >= 0) applyPreset(S.preset);
   try {
