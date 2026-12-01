@@ -456,7 +456,8 @@ select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 7
             <button type="button" data-seg="guard" data-v="subtle">隐蔽</button>
             <button type="button" data-seg="guard" data-v="balanced">均衡</button>
             <button type="button" data-seg="guard" data-v="strong">加强 · 多处</button>
-          </div></div></div>
+          </div></div>
+          <div class="cell"><label for="precise">精确识别（动漫插画）</label><input type="checkbox" class="switch" id="precise"></div></div>
         </div>
         <p class="note" id="autoNote"></p>
         <div class="group" style="margin-top:12px">
@@ -598,9 +599,9 @@ const DEFAULTS = {
   mode: 'raise', material: 'blind', fill: 85,
   profile: 'round', bevel: 4, depth: 110, soft: 35,
   az: 135, alt: 35, hi: 60, sh: 60, gloss: 15, drop: 35, opacity: 100,
-  shape: 'alpha', q: 95, src: 'image', guard: 'balanced',
+  shape: 'alpha', q: 95, src: 'image', guard: 'balanced', precise: false,
 };
-const HIST_KEYS = [...Object.keys(P), 'preset', 'tile', 'mode', 'material', 'profile', 'shape', 'guard'];
+const HIST_KEYS = [...Object.keys(P), 'preset', 'tile', 'mode', 'material', 'profile', 'shape', 'guard', 'precise'];
 const AUTO = 9;   // preset id for smart placement
 const SAVE_KEYS = [...HIST_KEYS, 'src'];
 const S = Object.assign({ base: null, baseFile: 'sample', wm: null, wmId: 0, selected: false, fmt: 'png', compare: false, extra: [] }, DEFAULTS);
@@ -1165,6 +1166,17 @@ for (const k in P) {
   nEl.addEventListener('change', () => { nEl.value = fmtNum(k, S[k]); commit(); });
   nEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nEl.blur(); });
 }
+function segNote() {
+  const a = seg.anime, f = seg.fast, pct = (s) => s.pct ? ` ${s.pct}%` : '';
+  if (S.precise) {
+    if (a.state === 'loading') return `正在下载精确识别模型（约 44 MB，只在第一次使用时下载）…${pct(a)} `;
+    if (a.state === 'failed') return '精确识别没能完成（可能是网络问题，或设备内存不足），已改用普通识别；再打开一次开关可以重试。';
+    if (segBusy) return '正在精确识别主体，每张图要几秒… ';
+  }
+  if (f.state === 'loading' && !(S.precise && a.state === 'ready')) return `正在加载主体识别模型（约 8 MB，只在第一次使用时下载）…${pct(f)} `;
+  if (f.state === 'failed' && !(S.precise && a.state === 'ready')) return '主体识别模型加载失败，暂用简易识别，插画上可能不准。';
+  return '';
+}
 function syncUI() {
   for (const k in P) {
     const r = document.getElementById(k), nEl = document.getElementById('n-' + k), p = P[k];
@@ -1180,10 +1192,10 @@ function syncUI() {
   $$('[data-seg]').forEach((b) => b.setAttribute('aria-pressed', String(S[b.dataset.seg] === b.dataset.v)));
   $$('#grid9 button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === S.preset)));
   const auto = S.preset === AUTO;
-  $('#autoPos').checked = auto; $('#guardWrap').hidden = !auto;
+  $('#autoPos').checked = auto; $('#guardWrap').hidden = !auto; $('#precise').checked = S.precise;
   $('#autoNote').textContent = S.tile ? '平铺满图时不使用智能位置。'
     : !auto ? '自动识别画面主体，把水印放在不压住主体、又不容易被裁掉的地方。批量处理时每张图单独计算。'
-    : (segState === 'loading' ? '正在加载主体识别模型（约 8 MB，只在第一次使用时下载）… ' : segState === 'failed' ? '主体识别模型加载失败，暂用简易识别，插画上可能不准。' : '') + ({ subtle: '隐蔽：优先放进纹理多、不显眼的背景里，离主体可以远一些，但也更容易被裁掉。',
+    : segNote() + ({ subtle: '隐蔽：优先放进纹理多、不显眼的背景里，离主体可以远一些，但也更容易被裁掉。',
          balanced: '均衡：放在紧挨主体的空白处，想裁掉水印就得连主体一起裁。',
          strong: `加强：在主体不同方向各放一个（这张图放了 ${1 + S.extra.length} 个），只裁掉一边去不干净。` })[S.guard] + '拖动水印会切换回手动。';
   const a = S.az * Math.PI / 180, ex = 35 + Math.cos(a) * 22, ey = 35 - Math.sin(a) * 22;
@@ -1209,8 +1221,14 @@ function syncUI() {
 }
 $('#tile').addEventListener('change', (e) => { S.tile = e.target.checked; schedule(); commit(); });
 $('#autoPos').addEventListener('change', (e) => {
-  if (e.target.checked) { if (segState === 'failed') segState = 'idle'; applyPreset(AUTO); S.selected = false; } else S.preset = -1;
+  if (e.target.checked) { retrySeg(); applyPreset(AUTO); S.selected = false; } else S.preset = -1;
   updateBox(); schedule(); commit();
+});
+const retrySeg = () => { for (const s of Object.values(seg)) if (s.state === 'failed') s.state = 'idle'; };
+$('#precise').addEventListener('change', (e) => {
+  S.precise = e.target.checked; if (S.precise) retrySeg();
+  if (S.preset === AUTO) applyPreset(AUTO);
+  schedule(); commit();
 });
 $('#shape').addEventListener('change', (e) => { S.shape = e.target.value; schedule(); commit(); });
 $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
@@ -1279,56 +1297,138 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $('#inspector').scrollTop = 0;
 }));
 
-/* Subject mask from U²-Net small (u2netp, Apache-2.0), run in the browser with onnxruntime-web.
-   Loaded only when smart placement is first used; the photo never leaves the device. */
-let segP = null, segState = 'idle';   // idle | loading | ready | failed
-function segModel() {
-  if (!segP) {
-    segState = 'loading'; syncUI();
-    segP = (async () => {
-      if (!window.ort) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/onnxruntime-web/ort.wasm.min.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
-      ort.env.wasm.wasmPaths = new URL('vendor/onnxruntime-web/', location.href).href;
-      ort.env.wasm.numThreads = 1;   // GitHub Pages is not cross-origin isolated, so no worker threads
-      const sess = await ort.InferenceSession.create(new URL('models/u2netp.onnx', location.href).href, { executionProviders: ['wasm'] });
-      segState = 'ready'; syncUI();
-      return sess;
-    })().catch((e) => { segState = 'failed'; segP = null; syncUI(); throw e; });   // toggling the switch again retries
+/* Subject masks, computed in the browser with onnxruntime-web; the photo never leaves the device.
+   fast:  U²-Net small (u2netp, Apache-2.0), ~8 MB with the runtime, about a second per picture.
+   anime: ISNet trained on anime characters (SkyTNT/anime-segmentation, Apache-2.0), int8, 44 MB, several
+          seconds per picture, but it finds long hair and whole heads that the small model misses in illustrations.
+   Each model is fetched the first time it is needed; toggling the switch again retries one that failed.      */
+const SEG_MODELS = {
+  fast: { url: 'models/u2netp.onnx', n: 320, std: [0.229, 0.224, 0.225] },
+  anime: { url: 'models/isnet-anime-q8.onnx', n: 1024, std: [1, 1, 1] },
+};
+const seg = { fast: { p: null, state: 'idle', pct: 0 }, anime: { p: null, state: 'idle', pct: 0 } };   // state: idle | loading | ready | failed
+let segBusy = 0;
+// the anime model can run a phone out of memory and take the tab down with it: if the last run never finished, don't start it again by itself
+const TRY_KEY = 'emboss-wm-anime-try';
+try { if (localStorage.getItem(TRY_KEY)) { localStorage.removeItem(TRY_KEY); seg.anime.state = 'failed'; } } catch (_) {}
+const segKind = () => S.precise && seg.anime.state !== 'failed' ? 'anime' : 'fast';
+// inference runs in seg-worker.js so the page stays responsive (the anime model takes seconds per picture)
+let segW = null, segSeq = 0;
+const segCalls = new Map();
+function segWorker() {
+  if (!segW) {
+    segW = new Worker('seg-worker.js');
+    segW.onmessage = ({ data }) => {
+      const c = segCalls.get(data.id); if (!c) return;
+      segCalls.delete(data.id); clearTimeout(c.t);
+      if (data.error) c.rej(new Error(data.error)); else c.res(data);
+    };
+    segW.onerror = (e) => { e.preventDefault(); segReset(); };
   }
-  return segP;
+  return segW;
 }
-const segCache = new WeakMap();
-const SEG_N = 320;
-function segment(img) {
-  if (segCache.has(img)) return segCache.get(img);
+function segReset() {   // the worker died (failed to start, or ran out of memory): its models are gone
+  if (segW) segW.terminate(); segW = null;
+  for (const c of segCalls.values()) { clearTimeout(c.t); c.rej(new Error('worker')); }
+  segCalls.clear();
+  for (const s of Object.values(seg)) if (s.state === 'ready') { s.state = 'idle'; s.p = null; }
+}
+const segCall = (msg, transfer, ms) => new Promise((res, rej) => {
+  const id = ++segSeq, w = segWorker();
+  // a worker the browser killed for memory never answers
+  segCalls.set(id, { res, rej, t: setTimeout(() => { segReset(); rej(new Error('timeout')); }, ms) });
+  w.postMessage({ ...msg, id }, transfer);
+});
+async function fetchBytes(url, onPct) {
+  const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+  // Content-Length is the size on the wire, which differs from the body when the server compresses: progress only
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const parts = [], rd = r.body.getReader();
+  let got = 0, last = -1;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); got += value.length;
+    const p = Math.min(99, Math.floor(got / total * 100)); if (p !== last) { last = p; onPct(p); }
+  }
+  const out = new Uint8Array(got); let o = 0;
+  for (const v of parts) { out.set(v, o); o += v.length; }
+  return out;
+}
+function segModel(kind) {
+  const s = seg[kind];
+  if (!s.p) {
+    s.state = 'loading'; s.pct = 0; syncUI();
+    s.p = (async () => {
+      const bytes = await fetchBytes(new URL(SEG_MODELS[kind].url, location.href).href, (p) => { s.pct = p; syncUI(); });
+      await segCall({ type: 'load', kind, bytes }, [bytes.buffer], 120000);
+      s.state = 'ready'; syncUI();
+    })().catch((e) => { s.state = 'failed'; s.p = null; syncUI(); throw e; });
+  }
+  return s.p;
+}
+const SEG_N = 320;   // masks are kept at this size whatever the model's input
+let segQ = Promise.resolve();   // one inference at a time: they would only compete for the same single thread and memory
+const segCache = { fast: new WeakMap(), anime: new WeakMap() };
+const segReady = { fast: new WeakMap(), anime: new WeakMap() };   // img → mask, once computed
+function segment(img, kind) {
+  const cache = segCache[kind];
+  if (cache.has(img)) return cache.get(img);
   const job = (async () => {
-    const sess = await segModel();
-    const c = document.createElement('canvas'); c.width = c.height = SEG_N;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.fillStyle = '#fff'; g.fillRect(0, 0, SEG_N, SEG_N); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, SEG_N, SEG_N);
-    const px = g.getImageData(0, 0, SEG_N, SEG_N).data, n = SEG_N * SEG_N;
-    let mx = 1; for (let i = 0; i < px.length; i++) if ((i & 3) !== 3 && px[i] > mx) mx = px[i];
-    const x = new Float32Array(3 * n), mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225];
-    for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) x[ch * n + i] = (px[i * 4 + ch] / mx - mean[ch]) / std[ch];
-    const out = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, SEG_N, SEG_N]) });
-    const d = out[sess.outputNames[0]].data;
-    let lo = Infinity, hi = -Infinity; for (let i = 0; i < n; i++) { if (d[i] < lo) lo = d[i]; if (d[i] > hi) hi = d[i]; }
-    const m = new Float32Array(n), k = hi > lo ? 1 / (hi - lo) : 0;
-    for (let i = 0; i < n; i++) m[i] = (d[i] - lo) * k;
-    anaCache.delete(img);   // re-analyse with the mask
-    return m;
+    await segModel(kind);
+    const run = async () => {
+      const { n: N, std } = SEG_MODELS[kind], n = N * N;
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N);
+      const px = g.getImageData(0, 0, N, N).data; c.width = c.height = 0;
+      let mx = 1; for (let i = 0; i < px.length; i++) if ((i & 3) !== 3 && px[i] > mx) mx = px[i];
+      const x = new Float32Array(3 * n), mean = [0.485, 0.456, 0.406];
+      for (let i = 0; i < n; i++) for (let ch = 0; ch < 3; ch++) x[ch * n + i] = (px[i * 4 + ch] / mx - mean[ch]) / std[ch];
+      segBusy++; syncUI();
+      if (kind === 'anime') try { localStorage.setItem(TRY_KEY, '1'); } catch (_) {}
+      let d;
+      try {
+        if (seg[kind].state !== 'ready') await segModel(kind);   // reload if the worker was restarted since
+        ({ d } = await segCall({ type: 'run', kind, x, dims: [1, 3, N, N] }, [x.buffer], 180000));
+      } finally {
+        segBusy--; syncUI();
+        if (kind === 'anime') try { localStorage.removeItem(TRY_KEY); } catch (_) {}
+      }
+      let lo = Infinity, hi = -Infinity; for (let i = 0; i < n; i++) { if (d[i] < lo) lo = d[i]; if (d[i] > hi) hi = d[i]; }
+      const k = hi > lo ? 1 / (hi - lo) : 0, f = N / SEG_N, m = new Float32Array(SEG_N * SEG_N);
+      const cut = (i) => Math.min(N, Math.floor(i * f));
+      for (let y = 0; y < SEG_N; y++) for (let x = 0; x < SEG_N; x++) {   // box-average down to SEG_N
+        const ya = cut(y), yb = Math.max(ya + 1, cut(y + 1)), xa = cut(x), xb = Math.max(xa + 1, cut(x + 1));
+        let s = 0;
+        for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) s += d[yy * N + xx];
+        m[y * SEG_N + x] = (s / ((yb - ya) * (xb - xa)) - lo) * k;
+      }
+      return m;
+    };
+    const p = segQ.then(run, run); segQ = p.catch(() => {});
+    try { return await p; } catch (e) {
+      if (kind === 'anime') { seg.anime.state = 'failed'; syncUI(); }   // most likely out of memory: fall back to the small model
+      throw e;
+    }
   })();
-  job.catch(() => segCache.delete(img));
-  segCache.set(img, job);
+  job.then((m) => segReady[kind].set(img, m), () => cache.delete(img));
+  cache.set(img, job);
   return job;
 }
-const segReady = new WeakMap();   // img → mask, once its promise has settled
+// The best mask we can get for this picture under the current settings; null if no model works.
 async function ensureSeg(img) {
-  try { const m = await segment(img); segReady.set(img, m); return m; } catch (e) { return null; }
+  for (const kind of S.precise ? ['anime', 'fast'] : ['fast']) {
+    if (seg[kind].state === 'failed') continue;
+    try { const m = await segment(img, kind); segReady[kind].set(img, m); return m; } catch (e) {}
+  }
+  return null;
 }
-// Smart placement for the image on screen: place now with what we have, refine when the mask arrives.
+const maskFor = (img) => (S.precise && segReady.anime.get(img)) || segReady.fast.get(img) || null;
+// Smart placement for the image on screen: place now with what we have, refine when the better mask arrives.
 function autoSoon() {
-  const img = S.base;
-  if (S.preset !== AUTO || segReady.has(img) || segState === 'failed') return;
+  const img = S.base, kind = segKind();
+  if (S.preset !== AUTO || segReady[kind].has(img) || seg[kind].state === 'failed') return;
   ensureSeg(img).then((m) => { if (m && S.base === img && S.preset === AUTO) { applyPreset(AUTO); schedule(); } });
 }
 /* ================= smart placement =================
@@ -1337,7 +1437,8 @@ function autoSoon() {
    image on a ≤ 200 px copy; the placement search then scores every candidate spot with integral images.     */
 const anaCache = new WeakMap();
 function analyze(img) {
-  let A = anaCache.get(img); if (A) return A;
+  const seg = maskFor(img);
+  let A = anaCache.get(img); if (A && A.seg === seg) return A;
   const { w, h } = dims(img), sc = Math.min(1, 200 / Math.max(w, h));
   const aw = Math.max(16, Math.round(w * sc)), ah = Math.max(16, Math.round(h * sc)), n = aw * ah;
   const c = document.createElement('canvas'); c.width = aw; c.height = ah;
@@ -1381,7 +1482,6 @@ function analyze(img) {
   }
   blur(sal, tmp, aw, ah, 2, 2);
   norm(sal, 0.995);
-  const seg = segReady.get(img);
   if (seg) {   // the model's subject mask dominates; the hand-made map only breaks ties inside and outside it
     for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
       const i = y * aw + x, m = seg[Math.min(SEG_N - 1, (y * SEG_N / ah) | 0) * SEG_N + Math.min(SEG_N - 1, (x * SEG_N / aw) | 0)];
@@ -1430,7 +1530,7 @@ function analyze(img) {
   const halo = Float32Array.from(mask);
   blur(halo, tmp, aw, ah, Math.max(2, Math.round(0.02 * Math.max(aw, ah))), 2);
   for (let i = 0; i < n; i++) halo[i] = Math.max(mask[i], Math.min(1, halo[i] * 1.6));
-  A = { aw, ah, sal, mask, subj: [sx0, sy0, sx1, sy1], Is: integ(sal), Im: integ(halo), Id: integ(det) };
+  A = { seg, aw, ah, sal, mask, subj: [sx0, sy0, sx1, sy1], Is: integ(sal), Im: integ(halo), Ik: integ(mask), Id: integ(det) };
   anaCache.set(img, A);
   return A;
 }
@@ -1479,6 +1579,8 @@ function autoPlace() {
       let next = null;
       for (const minAng of [1.6, 1.0]) {   // first insist on a clearly different side, then settle for less
         next = pick((cx, cy) => {
+          // the main copy may have to sit on the subject when it fills the frame; extra copies never do
+          if (box(A.Ik, cx - hw, cy - hh, cx + hw, cy + hh) >= 0.08) return Infinity;
           const a = ang(cx, cy);
           for (const c of chosen) {
             if (Math.abs(cx - c.cx) < gapX && Math.abs(cy - c.cy) < gapY) return Infinity;
@@ -2010,8 +2112,9 @@ async function renderStreamed(it, fmt, q, onProgress) {
 }
 const canStream = (fmt) => fmt === 'jpg' || (fmt === 'png' && STREAM_PNG);
 async function renderItem(it, used, onProgress = () => {}) {
-  if (S.preset === AUTO && segState !== 'failed') {
-    if (segState !== 'ready') say('正在加载主体识别模型（约 8 MB，只在第一次使用时下载）…');
+  if (S.preset === AUTO) {
+    const k = segKind();
+    if (seg[k].state !== 'ready' && seg[k].state !== 'failed') say(k === 'anime' ? '正在下载精确识别模型（约 44 MB，只在第一次使用时下载）…' : '正在加载主体识别模型（约 8 MB，只在第一次使用时下载）…');
     await ensureSeg(it.img);
   }
   const keep = { base: S.base, x: S.x, y: S.y, extra: S.extra };
