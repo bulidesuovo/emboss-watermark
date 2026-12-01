@@ -1246,7 +1246,7 @@ $$('[data-seg]').forEach((b) => b.addEventListener('click', () => {
 }));
 $$('[data-rot]').forEach((b) => b.addEventListener('click', () => { S.rot = +b.dataset.rot; onParam('rot'); commit(); }));
 $$('#grid9 button').forEach((b) => b.addEventListener('click', () => { applyPreset(+b.dataset.p); S.selected = true; schedule(); commit(); }));
-$('#wrap').addEventListener('pointerdown', (e) => { if (e.target === e.currentTarget) select(false); });
+$('#wrap').addEventListener('pointerdown', (e) => { if (e.target === e.currentTarget && e.pointerType === 'mouse') select(false); });
 $('#undoBtn').addEventListener('click', () => travel(-1));
 $('#redoBtn').addEventListener('click', () => travel(1));
 document.addEventListener('keydown', (e) => {
@@ -1667,18 +1667,31 @@ function applyPreset(p) {
   /* Two fingers anywhere on the page (preview, settings, tab bar, toolbar) move, scale and rotate the watermark, so a
      small watermark or a thin landscape photo is still easy to work with. One finger keeps the old behaviour: drag the
      watermark, tap elsewhere to deselect, scroll the settings. A second finger added while the settings are already
-     scrolling is ignored (the browser has claimed that touch), so a stray finger mid-scroll changes nothing. */
-  const stage = $('.app'), pts = new Map();
-  let pre = null, held = null;   // settings as they were when the first finger landed; a slider that finger is on
+     scrolling is ignored (the browser has claimed that touch), so a stray finger mid-scroll changes nothing.
+     Touch extras: with the watermark selected, one finger dragged anywhere on the preview moves it like a trackpad (the
+     finger no longer hides a small watermark); lifting one of two fingers carries on moving with the other. */
+  const stage = $('.app'), stageEl = $('#stage'), wrapEl = $('#wrap'), pts = new Map();
+  let pre = null, held = null;   // settings as they were when a first finger landed in the panel; a slider that finger is on
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} };   // Android only; iOS ignores it
+  const pan = (id, x, y, moved, wasSel) => { const r = view.getBoundingClientRect(); drag = { kind: 'pan', id, sx: x, sy: y, x0: S.x, y0: S.y, rw: r.width, rh: r.height, moved, wasSel }; };
   const ROT_LOCK = 8, SNAP = 3;   // degrees: rotation starts only after a clear twist; settles on 0/45/90… when close
   const wrapDeg = (d) => ((d + 180) % 360 + 360) % 360 - 180;
   const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
-  const base = (rotOn) => { const r = view.getBoundingClientRect(); gesture = { ...two(), s0: S.size, r0: S.rot, x0: S.x, y0: S.y, rw: r.width, rh: r.height, rotOn }; };
+  const base = (rotOn) => { const r = view.getBoundingClientRect(); gesture = { ...two(), s0: S.size, r0: S.rot, x0: S.x, y0: S.y, rw: r.width, rh: r.height, rotOn, snap: S.rot % 45 ? null : S.rot }; };
   let swallowClick = false;
   stage.addEventListener('pointerdown', (e) => {
     if (!pts.size) swallowClick = false;   // a fresh touch: clicks count again
     if (e.pointerType === 'mouse') return;
-    if (!pts.size) { pre = snap(); held = e.target.closest && e.target.closest('input[type=range]'); }
+    if (!pts.size) {
+      const inStage = stageEl.contains(e.target);
+      pre = inStage ? null : snap(); held = inStage ? null : e.target.closest && e.target.closest('input[type=range]');
+      // one finger on the preview but off the watermark: a trackpad-style move (or, without moving, a tap that deselects)
+      if (S.wm && !gesture && (e.target === wrapEl || e.target === stageEl || (frame.contains(e.target) && !e.target.classList.contains('h') && !hit(rel(e))))) {
+        e.stopPropagation();
+        try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+        pan(e.pointerId, e.clientX, e.clientY, false, S.selected);
+      }
+    }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size < 2 || !S.wm) return;
     e.stopPropagation(); e.preventDefault();   // the second finger must not press a button or deselect
@@ -1692,6 +1705,17 @@ function applyPreset(p) {
   stage.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!gesture && drag && drag.kind === 'pan' && drag.id === e.pointerId) {
+      e.stopPropagation();
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+      drag.moved = true;
+      if (!drag.wasSel) return;   // nothing selected: a drag over the preview changes nothing
+      S.preset = -1;
+      S.x = clamp(drag.x0 + dx / drag.rw * 100, 0, 100); S.y = clamp(drag.y0 + dy / drag.rh * 100, 0, 100);
+      showBadge(`X ${S.x.toFixed(1)}%  ·  Y ${S.y.toFixed(1)}%`);
+      schedule(); return;
+    }
     if (!gesture || pts.size < 2) return;
     e.stopPropagation();
     const g = two();
@@ -1702,7 +1726,9 @@ function applyPreset(p) {
     }
     let rot = Math.round(gesture.r0 + da);
     const near = Math.round(rot / 45) * 45;
-    if (gesture.rotOn && Math.abs(rot - near) <= SNAP) rot = near;
+    const snapped = gesture.rotOn && Math.abs(rot - near) <= SNAP;
+    if (snapped) { rot = near; if (gesture.snap !== near) buzz(); }
+    gesture.snap = snapped ? near : null;
     S.size = clamp(gesture.s0 * g.d / Math.max(10, gesture.d), P.size.min, 100);
     S.rot = normDeg(rot);
     S.x = clamp(gesture.x0 + (g.mx - gesture.mx) / gesture.rw * 100, 0, 100);
@@ -1711,16 +1737,25 @@ function applyPreset(p) {
     schedule();
   }, true);
   const lift = (e) => {
-    if (!pts.delete(e.pointerId) || !gesture) return;
+    if (!pts.delete(e.pointerId)) return;
+    if (!gesture) {
+      if (!drag || drag.kind !== 'pan' || drag.id !== e.pointerId) return;
+      e.stopPropagation();
+      if (!drag.moved && e.type === 'pointerup') select(false);
+      else if (drag.moved && drag.wasSel) commit();
+      drag = null; badge.hidden = true; return;
+    }
     e.stopPropagation();
     if (pts.size >= 2) { base(gesture.rotOn); return; }
     gesture = null; badge.hidden = true; commit();
     if (held) { held.disabled = false; held = null; }
+    const [id, p] = [...pts][0] || [];
+    if (id != null) pan(id, p.x, p.y, true, true);   // the finger left behind keeps moving the watermark
   };
   stage.addEventListener('pointerup', lift, true); stage.addEventListener('pointercancel', lift, true);
   stage.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
   for (const t of ['gesturestart', 'gesturechange']) stage.addEventListener(t, (e) => e.preventDefault());   // iOS page zoom
-  for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => { if (gesture && e.cancelable) e.preventDefault(); }, { passive: false });   // no scrolling under a gesture
+  for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => { if ((gesture || (drag && drag.kind === 'pan')) && e.cancelable) e.preventDefault(); }, { passive: false });   // no scrolling under a gesture
 
   frame.addEventListener('pointerdown', (e) => {
     if (!S.wm || e.target.classList.contains('h') || gesture) return;
@@ -1742,6 +1777,7 @@ function applyPreset(p) {
     schedule();
   });
   const end = () => {
+    if (drag && drag.kind === 'pan') return;
     if (drag && drag.kind === 'move') {
       if (S.tile && !drag.moved && drag.wasSel) select(false);
       if (drag.moved) commit();
