@@ -83,7 +83,7 @@ button { touch-action: manipulation; }
 img { max-width: 100%; }
 :focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 1px; }
 
-.app { height: 100%; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.app { height: 100%; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); touch-action: pan-x pan-y; }  /* scrolling yes, page pinch-zoom no: two fingers adjust the watermark */
 
 /* ---------- toolbar ---------- */
 .toolbar {
@@ -353,7 +353,7 @@ select { -webkit-appearance: none; appearance: none; border: 0; border-radius: 7
   <main class="work">
     <section class="stage" id="stage" aria-label="预览">
       <div class="canvas-wrap" id="wrap">
-        <div class="frame" id="frame" tabindex="0" aria-label="预览：点水印选中后拖动；双指放在预览区任意位置可移动、缩放、旋转水印；方向键微调">
+        <div class="frame" id="frame" tabindex="0" aria-label="预览：点水印选中后拖动；双指放在页面任意位置可移动、缩放、旋转水印；方向键微调">
           <canvas id="view" width="1200" height="800"></canvas>
           <div class="box" id="box" hidden>
             <span class="stem"></span>
@@ -1664,10 +1664,12 @@ function applyPreset(p) {
     const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
     return Math.abs(lx) <= bw / 2 + slack && Math.abs(ly) <= bh / 2 + slack;
   };
-  /* Two fingers anywhere in the preview area (image, the empty space around it, the bottom bars) move, scale and
-     rotate the watermark, so a small watermark or a thin landscape photo is still easy to grab. One finger keeps
-     the old behaviour: drag the watermark itself, or tap elsewhere to deselect. */
-  const stage = $('#stage'), pts = new Map();
+  /* Two fingers anywhere on the page (preview, settings, tab bar, toolbar) move, scale and rotate the watermark, so a
+     small watermark or a thin landscape photo is still easy to work with. One finger keeps the old behaviour: drag the
+     watermark, tap elsewhere to deselect, scroll the settings. A second finger added while the settings are already
+     scrolling is ignored (the browser has claimed that touch), so a stray finger mid-scroll changes nothing. */
+  const stage = $('.app'), pts = new Map();
+  let pre = null, held = null;   // settings as they were when the first finger landed; a slider that finger is on
   const ROT_LOCK = 8, SNAP = 3;   // degrees: rotation starts only after a clear twist; settles on 0/45/90… when close
   const wrapDeg = (d) => ((d + 180) % 360 + 360) % 360 - 180;
   const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
@@ -1676,12 +1678,15 @@ function applyPreset(p) {
   stage.addEventListener('pointerdown', (e) => {
     if (!pts.size) swallowClick = false;   // a fresh touch: clicks count again
     if (e.pointerType === 'mouse') return;
+    if (!pts.size) { pre = snap(); held = e.target.closest && e.target.closest('input[type=range]'); }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size < 2 || !S.wm) return;
     e.stopPropagation(); e.preventDefault();   // the second finger must not press a button or deselect
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     if (gesture) { base(gesture.rotOn); return; }   // a third finger: carry on from here without a jump
     drag = null; frame.style.cursor = 'grab';
+    if (held) { held.blur(); held.disabled = true; }   // stop a slider under the first finger from following it
+    if (pre && pre !== snap()) { Object.assign(S, JSON.parse(pre)); syncUI(); schedule(); }   // and undo what that finger already changed
     base(false); S.preset = -1; select(true); swallowClick = true;
   }, true);
   stage.addEventListener('pointermove', (e) => {
@@ -1710,10 +1715,12 @@ function applyPreset(p) {
     e.stopPropagation();
     if (pts.size >= 2) { base(gesture.rotOn); return; }
     gesture = null; badge.hidden = true; commit();
+    if (held) { held.disabled = false; held = null; }
   };
   stage.addEventListener('pointerup', lift, true); stage.addEventListener('pointercancel', lift, true);
   stage.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
   for (const t of ['gesturestart', 'gesturechange']) stage.addEventListener(t, (e) => e.preventDefault());   // iOS page zoom
+  for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, (e) => { if (gesture && e.cancelable) e.preventDefault(); }, { passive: false });   // no scrolling under a gesture
 
   frame.addEventListener('pointerdown', (e) => {
     if (!S.wm || e.target.classList.contains('h') || gesture) return;
